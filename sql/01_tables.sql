@@ -27,4 +27,11 @@ CREATE TABLE dbo.prediction (
     seconds_to_stop  INT          NOT NULL,
     INDEX cci_prediction CLUSTERED COLUMNSTORE
 ) ON ps_week (captured_at);
+
+-- One row per successful poll. A gap here means the collector was down.
+IF OBJECT_ID('dbo.poll') IS NULL
+CREATE TABLE dbo.poll (
+    captured_at DATETIME2(0) NOT NULL PRIMARY KEY,
+    row_count   INT          NOT NULL
+);
 GO
