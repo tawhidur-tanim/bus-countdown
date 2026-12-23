@@ -26,11 +26,18 @@ try
 {
     do
     {
-        var now = DateTime.UtcNow;
-        var capturedAt = new DateTime(now.Ticks - now.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc);
-        var rows = await FetchAsync(capturedAt);
-        await SaveAsync(rows);
-        Console.WriteLine($"{capturedAt:u} saved {rows.Rows.Count} predictions");
+        try
+        {
+            var now = DateTime.UtcNow;
+            var capturedAt = new DateTime(now.Ticks - now.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc);
+            var rows = await FetchAsync(capturedAt);
+            await SaveAsync(rows);
+            Console.WriteLine($"{capturedAt:u} saved {rows.Rows.Count} predictions");
+        }
+        catch (Exception ex) when (!stop.IsCancellationRequested)
+        {
+            Console.Error.WriteLine($"{DateTime.UtcNow:u} poll failed: {ex.Message}");
+        }
     }
     while (await timer.WaitForNextTickAsync(stop.Token));
 }
