@@ -12,6 +12,7 @@ services:
     volumes:
       - ./sql:/sql:ro
       - ./tests:/tests:ro
+      - ./performance:/performance:ro
       - busdata:/var/opt/mssql
   collector:
     build: ./collector
