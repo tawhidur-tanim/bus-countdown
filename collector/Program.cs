@@ -11,6 +11,7 @@ var connectionString = Setting("BUS_DB");
 var apiBase = Setting("TFL_API", "https://api.tfl.gov.uk");
 var appKey = Setting("TFL_APP_KEY", "none");
 var lines = Setting("BUS_LINES");
+var interval = TimeSpan.FromSeconds(int.Parse(Setting("POLL_SECONDS", "60")));
 
 using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
 if (appKey != "none") http.DefaultRequestHeaders.Add("app_key", appKey);
@@ -20,11 +21,20 @@ Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
 // docker stop sends SIGTERM
 using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, c => { c.Cancel = true; stop.Cancel(); });
 
-var now = DateTime.UtcNow;
-var capturedAt = new DateTime(now.Ticks - now.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc);
-var rows = await FetchAsync(capturedAt);
-await SaveAsync(rows);
-Console.WriteLine($"{capturedAt:u} saved {rows.Rows.Count} predictions");
+using var timer = new PeriodicTimer(interval);
+try
+{
+    do
+    {
+        var now = DateTime.UtcNow;
+        var capturedAt = new DateTime(now.Ticks - now.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc);
+        var rows = await FetchAsync(capturedAt);
+        await SaveAsync(rows);
+        Console.WriteLine($"{capturedAt:u} saved {rows.Rows.Count} predictions");
+    }
+    while (await timer.WaitForNextTickAsync(stop.Token));
+}
+catch (OperationCanceledException) { Console.WriteLine("Stopped."); }
 
 async Task<DataTable> FetchAsync(DateTime capturedAt)
 {
