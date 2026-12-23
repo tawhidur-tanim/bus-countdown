@@ -38,7 +38,7 @@ The project uses the partitioned columnstore. The covering index is faster for a
 Two other results:
 
 - **Removing a day:** `DELETE` took 22.8 seconds. Truncating the partition took 4 ms.
-- **Parameter types:** passing `NVARCHAR` to a `VARCHAR` column took the covering index lookup from 0.1 ms to 849 ms, because the index could no longer be used for a seek. .NET strings are sent as `NVARCHAR` by default.
+- **Parameter types:** passing `NVARCHAR` to a `VARCHAR` column took the covering index lookup from 0.1 ms to 849 ms (a `VARCHAR` parameter took 0.2 ms), because the index could no longer be used for a seek. .NET strings are sent as `NVARCHAR` by default.
 
 ## Tests
 

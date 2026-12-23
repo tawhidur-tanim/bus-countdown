@@ -38,6 +38,10 @@ BEGIN
         N'SELECT @answer = CONCAT(COUNT(*), '' '', SUM(total)) FROM (
               SELECT line_id, SUM(CONVERT(BIGINT, seconds_to_stop)) AS total FROM {t}
               WHERE captured_at >= ''20270106'' AND captured_at < ''20270107'' GROUP BY line_id) d';
+    EXEC dbo.time_query 'varchar parameter', @design,
+        N'DECLARE @bus VARCHAR(12) = ''BUS512'', @stop VARCHAR(16) = ''STOP5-20'';
+          SELECT @answer = CONCAT(COUNT(*), '' '', MAX(expected_arrival)) FROM {t}
+          WHERE vehicle_id = @bus AND stop_id = @stop AND captured_at >= ''20270106'' AND captured_at < ''20270107''';
     EXEC dbo.time_query 'nvarchar parameter', @design,
         N'DECLARE @bus NVARCHAR(12) = N''BUS512'', @stop NVARCHAR(16) = N''STOP5-20'';
           SELECT @answer = CONCAT(COUNT(*), '' '', MAX(expected_arrival)) FROM {t}
