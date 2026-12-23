@@ -22,4 +22,13 @@ SELECT countdown, COUNT(*) AS predictions,
 FROM dbo.prediction_error
 GROUP BY countdown
 ORDER BY countdown;
+
+SELECT line_id,
+       COUNT(*) AS visits,
+       SUM(CASE WHEN outcome = 'vanished' THEN 1 ELSE 0 END) AS vanished,
+       CAST(100.0 * SUM(CASE WHEN outcome = 'vanished' THEN 1 ELSE 0 END) / COUNT(*) AS DECIMAL(5, 1)) AS pct_vanished
+FROM dbo.visit
+WHERE outcome IN ('arrived', 'vanished')
+GROUP BY line_id
+ORDER BY line_id;
 GO
