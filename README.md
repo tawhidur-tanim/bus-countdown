@@ -18,6 +18,26 @@ A small C# program polls ten bus routes once a minute, about 3,400 predictions e
 
 Short countdowns will look better than they are, because the arrival time is itself TfL's last prediction.
 
+## Choosing the indexes
+
+The scripts in `performance/` load the simulated predictions into six designs and time the same queries (22.6 million rows, after the test outage is removed). SQL Server 2022 with 3 GB of memory and 4 cores, fastest of six runs:
+
+| Design | Size | One bus at one stop, one day | One day by route |
+|---|---|---|---|
+| Heap | 1,070 MB | 548 ms | 659 ms |
+| Clustered rowstore, page compressed | 420 MB | 662 ms | 1,765 ms |
+| Same, plus covering index | 901 MB | 0.1 ms | 1,756 ms |
+| Columnstore | 255 MB | 133 ms | 63 ms |
+| **Columnstore, partitioned by day** | **162 MB** | **2.5 ms** | **12 ms** |
+| Same, plus covering index | 711 MB | 0.1 ms | 13 ms |
+
+The project uses the partitioned columnstore. The covering index is faster for a single bus, but it makes the table four times bigger to save about 2 ms. The live table uses weekly partitions.
+
+Two other results:
+
+- **Removing a day:** `DELETE` took 22.8 seconds. Truncating the partition took 4 ms.
+- **Parameter types:** passing `NVARCHAR` to a `VARCHAR` column took the covering index lookup from 0.1 ms to 849 ms, because the index could no longer be used for a seek. .NET strings are sent as `NVARCHAR` by default.
+
 ## Tests
 
 `tests/simulate.sql` creates buses with known arrivals, and `tests/check_visits.sql` processes them in uneven slices with a 20-minute outage. The result was identical to a single full run. Every visit marked arrived or vanished was right, and the outage was not counted as vanished buses. Simulated data is tidier than the real feed.
