@@ -1,0 +1,25 @@
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set this in a .env file}
+      MSSQL_MEMORY_LIMIT_MB: "3072"
+    ports:
+      - "127.0.0.1:1434:1433"
+    volumes:
+      - ./sql:/sql:ro
+      - busdata:/var/opt/mssql
+  collector:
+    build: ./collector
+    restart: unless-stopped
+    depends_on: [sqlserver]
+    environment:
+      BUS_DB: "Server=sqlserver;Database=BusTimes;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True"
+      TFL_APP_KEY: ${TFL_APP_KEY:-none}
+      TFL_API: ${TFL_API:-https://api.tfl.gov.uk}
+      BUS_LINES: ${BUS_LINES:-25,38,73,149,279,18,29,109,176,243}
+volumes:
+  busdata:
