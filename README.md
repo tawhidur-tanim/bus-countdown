@@ -8,6 +8,8 @@ A small C# program polls ten bus routes once a minute, about 3,400 predictions e
 
 ![Collector log](docs/collector-running.png)
 
+![Saved predictions for route 25](docs/saved-predictions.png)
+
 `sql/02_visits.sql` groups them into visits (one bus, one stop, one trip) with `LAG` and a running total. It is incremental: each run reads only new predictions and the visits still open. `sql/03_accuracy.sql` reports the error by countdown length and the share of buses that vanished.
 
 - A bus has **arrived** if its last prediction was two minutes or less away. That prediction is used as the arrival time.
