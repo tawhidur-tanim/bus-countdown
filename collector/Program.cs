@@ -1,11 +1,13 @@
 using System.Data;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using Microsoft.Data.SqlClient;
 
 string Setting(string name, string? fallback = null) =>
     Environment.GetEnvironmentVariable(name) is { Length: > 0 } value ? value
     : fallback ?? throw new InvalidOperationException($"Set the {name} environment variable.");
 
+var connectionString = Setting("BUS_DB");
 var apiBase = Setting("TFL_API", "https://api.tfl.gov.uk");
 var appKey = Setting("TFL_APP_KEY", "none");
 var lines = Setting("BUS_LINES");
@@ -21,7 +23,8 @@ using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, c => { c
 var now = DateTime.UtcNow;
 var capturedAt = new DateTime(now.Ticks - now.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc);
 var rows = await FetchAsync(capturedAt);
-Console.WriteLine($"{capturedAt:u} fetched {rows.Rows.Count} predictions");
+await SaveAsync(rows);
+Console.WriteLine($"{capturedAt:u} saved {rows.Rows.Count} predictions");
 
 async Task<DataTable> FetchAsync(DateTime capturedAt)
 {
@@ -49,4 +52,12 @@ async Task<DataTable> FetchAsync(DateTime capturedAt)
             p.GetProperty("timeToStation").GetInt32());
     }
     return table;
+}
+
+async Task SaveAsync(DataTable rows)
+{
+    if (rows.Rows.Count == 0) return;
+    using var bulk = new SqlBulkCopy(connectionString) { DestinationTableName = "dbo.prediction" };
+    foreach (DataColumn column in rows.Columns) bulk.ColumnMappings.Add(column.ColumnName, column.ColumnName);
+    await bulk.WriteToServerAsync(rows, stop.Token);
 }
