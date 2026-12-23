@@ -48,4 +48,10 @@ CREATE TABLE dbo.visit (
     CONSTRAINT pk_visit PRIMARY KEY (vehicle_id, stop_id, line_id, first_seen),
     INDEX ix_visit_open (last_seen) WHERE outcome = 'open'
 );
+
+IF OBJECT_ID('dbo.load_state') IS NULL
+BEGIN
+    CREATE TABLE dbo.load_state (done_to DATETIME2(0) NOT NULL);
+    INSERT INTO dbo.load_state VALUES ('20000101');
+END;
 GO
