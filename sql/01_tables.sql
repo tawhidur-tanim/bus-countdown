@@ -34,4 +34,18 @@ CREATE TABLE dbo.poll (
     captured_at DATETIME2(0) NOT NULL PRIMARY KEY,
     row_count   INT          NOT NULL
 );
+
+IF OBJECT_ID('dbo.visit') IS NULL
+CREATE TABLE dbo.visit (
+    vehicle_id    VARCHAR(12)  NOT NULL,
+    stop_id       VARCHAR(16)  NOT NULL,
+    line_id       VARCHAR(10)  NOT NULL,
+    first_seen    DATETIME2(0) NOT NULL,
+    last_seen     DATETIME2(0) NOT NULL,
+    last_expected DATETIME2(0) NOT NULL,
+    last_seconds  INT          NOT NULL,
+    outcome       VARCHAR(12)  NOT NULL,   -- open, arrived, vanished, interrupted
+    CONSTRAINT pk_visit PRIMARY KEY (vehicle_id, stop_id, line_id, first_seen),
+    INDEX ix_visit_open (last_seen) WHERE outcome = 'open'
+);
 GO
