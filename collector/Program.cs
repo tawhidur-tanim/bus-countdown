@@ -31,7 +31,7 @@ try
             var now = DateTime.UtcNow;
             var capturedAt = new DateTime(now.Ticks - now.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc);
             var rows = await FetchAsync(capturedAt);
-            await SaveAsync(rows);
+            await SaveAsync(capturedAt, rows);
             Console.WriteLine($"{capturedAt:u} saved {rows.Rows.Count} predictions");
         }
         catch (Exception ex) when (!stop.IsCancellationRequested)
@@ -71,10 +71,23 @@ async Task<DataTable> FetchAsync(DateTime capturedAt)
     return table;
 }
 
-async Task SaveAsync(DataTable rows)
+// The poll row is written with the predictions, so a missing poll always means a gap in the data.
+async Task SaveAsync(DateTime capturedAt, DataTable rows)
 {
-    if (rows.Rows.Count == 0) return;
-    using var bulk = new SqlBulkCopy(connectionString) { DestinationTableName = "dbo.prediction" };
-    foreach (DataColumn column in rows.Columns) bulk.ColumnMappings.Add(column.ColumnName, column.ColumnName);
-    await bulk.WriteToServerAsync(rows, stop.Token);
+    await using var connection = new SqlConnection(connectionString);
+    await connection.OpenAsync(stop.Token);
+    await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(stop.Token);
+
+    using (var bulk = new SqlBulkCopy(connection, SqlBulkCopyOptions.Default, transaction))
+    {
+        bulk.DestinationTableName = "dbo.prediction";
+        foreach (DataColumn column in rows.Columns) bulk.ColumnMappings.Add(column.ColumnName, column.ColumnName);
+        await bulk.WriteToServerAsync(rows, stop.Token);
+    }
+
+    await using var poll = new SqlCommand("INSERT INTO dbo.poll (captured_at, row_count) VALUES (@at, @rows)", connection, transaction);
+    poll.Parameters.Add("@at", SqlDbType.DateTime2).Value = capturedAt;
+    poll.Parameters.Add("@rows", SqlDbType.Int).Value = rows.Rows.Count;
+    await poll.ExecuteNonQueryAsync(stop.Token);
+    await transaction.CommitAsync(stop.Token);
 }
