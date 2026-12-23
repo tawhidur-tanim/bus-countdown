@@ -17,3 +17,23 @@ A small C# program polls ten bus routes once a minute, about 3,400 predictions e
 - It is **interrupted** if the collector was down at the time, so we can't tell.
 
 Short countdowns will look better than they are, because the arrival time is itself TfL's last prediction.
+
+## Tests
+
+`tests/simulate.sql` creates buses with known arrivals, and `tests/check_visits.sql` processes them in uneven slices with a 20-minute outage. The result was identical to a single full run. Every visit marked arrived or vanished was right, and the outage was not counted as vanished buses. Simulated data is tidier than the real feed.
+
+## Run it
+
+You need Docker and a free [TfL API key](https://api-portal.tfl.gov.uk/).
+
+1. Copy `.env.example` to `.env` and fill it in.
+2. `docker compose up -d --build`. The collector logs errors until the tables exist.
+3. `bash run.sh sql/01_tables.sql`, then `bash run.sh sql/02_visits.sql`
+4. `docker compose logs -f collector` to check it is saving.
+5. `bash run.sh sql/03_accuracy.sql` for the results.
+
+For the tests, pass a database name, for example `bash run.sh tests/simulate.sql BusTest`, after creating the tables there the same way. The full test takes several minutes.
+
+Expect a few million rows a day.
+
+Powered by TfL Open Data.
