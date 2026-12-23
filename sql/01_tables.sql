@@ -1,0 +1,30 @@
+IF DB_ID('$(db)') IS NULL CREATE DATABASE $(db);
+GO
+ALTER DATABASE $(db) SET RECOVERY SIMPLE;
+GO
+USE $(db);
+GO
+-- Weekly partitions, so old weeks can be truncated instead of deleted.
+-- Add boundaries before they run out: a columnstore partition with rows in it can't be split.
+IF NOT EXISTS (SELECT 1 FROM sys.partition_functions WHERE name = 'pf_week')
+BEGIN
+    DECLARE @weeks NVARCHAR(MAX);
+    SELECT @weeks = STRING_AGG(CONVERT(NVARCHAR(MAX), QUOTENAME(CONVERT(CHAR(8), DATEADD(WEEK, value, '20261221'), 112), '''')), ', ')
+                    WITHIN GROUP (ORDER BY value)
+    FROM GENERATE_SERIES(0, 103);
+    EXEC ('CREATE PARTITION FUNCTION pf_week (DATETIME2(0)) AS RANGE RIGHT FOR VALUES (' + @weeks + ')');
+    CREATE PARTITION SCHEME ps_week AS PARTITION pf_week ALL TO ([PRIMARY]);
+END;
+GO
+-- All times are UTC.
+IF OBJECT_ID('dbo.prediction') IS NULL
+CREATE TABLE dbo.prediction (
+    captured_at      DATETIME2(0) NOT NULL,
+    line_id          VARCHAR(10)  NOT NULL,
+    vehicle_id       VARCHAR(12)  NOT NULL,
+    stop_id          VARCHAR(16)  NOT NULL,
+    expected_arrival DATETIME2(0) NOT NULL,
+    seconds_to_stop  INT          NOT NULL,
+    INDEX cci_prediction CLUSTERED COLUMNSTORE
+) ON ps_week (captured_at);
+GO
