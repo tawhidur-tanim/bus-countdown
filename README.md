@@ -2,6 +2,8 @@
 
 How far out are the countdowns at London bus stops, and how often does a bus vanish from the board before it arrives? Transport for London (TfL) publishes live predictions but not actual arrivals, so this project collects the predictions every minute and works out the rest in SQL Server.
 
+**Status:** tested against the live TfL feed for a few minutes and against 22.7 million simulated predictions. It hasn't run long enough to give real findings.
+
 ## How it works
 
 A small C# program polls ten bus routes once a minute, about 3,400 predictions each time, and bulk copies them into SQL Server.
