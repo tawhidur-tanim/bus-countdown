@@ -1,34 +1,34 @@
-USE $(db);
-GO
-EXEC dbo.update_visits;
-GO
+use $(db);
+go
+exec dbo.update_visits;
+go
 -- Positive error = the bus came later than predicted.
 -- The last prediction is used as the arrival time, so it is left out here.
-CREATE OR ALTER VIEW dbo.prediction_error AS
-SELECT p.line_id, p.captured_at,
-       CASE WHEN p.seconds_to_stop <  300 THEN '1. under 5 min'
-            WHEN p.seconds_to_stop <  600 THEN '2. 5 to 10 min'
-            WHEN p.seconds_to_stop < 1200 THEN '3. 10 to 20 min'
-            ELSE '4. 20 min or more' END AS countdown,
-       DATEDIFF(SECOND, p.expected_arrival, v.last_expected) / 60.0 AS error_min
-FROM dbo.visit v
-JOIN dbo.prediction p ON p.vehicle_id = v.vehicle_id AND p.stop_id = v.stop_id AND p.line_id = v.line_id
-                     AND p.captured_at >= v.first_seen AND p.captured_at < v.last_seen
-WHERE v.outcome = 'arrived';
-GO
-SELECT countdown, COUNT(*) AS predictions,
-       CAST(APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY error_min) AS DECIMAL(5, 1)) AS median_error_min,
-       CAST(APPROX_PERCENTILE_CONT(0.9) WITHIN GROUP (ORDER BY error_min) AS DECIMAL(5, 1)) AS p90_error_min
-FROM dbo.prediction_error
-GROUP BY countdown
-ORDER BY countdown;
+create or alter view dbo.prediction_error as
+select p.line_id, p.captured_at,
+       case when p.seconds_to_stop <  300 then '1. under 5 min'
+            when p.seconds_to_stop <  600 then '2. 5 to 10 min'
+            when p.seconds_to_stop < 1200 then '3. 10 to 20 min'
+            else '4. 20 min or more' end as countdown,
+       datediff(second, p.expected_arrival, v.last_expected) / 60.0 as error_min
+from dbo.visit v
+join dbo.prediction p on p.vehicle_id = v.vehicle_id and p.stop_id = v.stop_id and p.line_id = v.line_id
+                     and p.captured_at >= v.first_seen and p.captured_at < v.last_seen
+where v.outcome = 'arrived';
+go
+select countdown, count(*) as predictions,
+       cast(approx_percentile_cont(0.5) within group (order by error_min) as decimal(5, 1)) as median_error_min,
+       cast(approx_percentile_cont(0.9) within group (order by error_min) as decimal(5, 1)) as p90_error_min
+from dbo.prediction_error
+group by countdown
+order by countdown;
 
-SELECT line_id,
-       COUNT(*) AS visits,
-       SUM(CASE WHEN outcome = 'vanished' THEN 1 ELSE 0 END) AS vanished,
-       CAST(100.0 * SUM(CASE WHEN outcome = 'vanished' THEN 1 ELSE 0 END) / COUNT(*) AS DECIMAL(5, 1)) AS pct_vanished
-FROM dbo.visit
-WHERE outcome IN ('arrived', 'vanished')
-GROUP BY line_id
-ORDER BY line_id;
-GO
+select line_id,
+       count(*) as visits,
+       sum(case when outcome = 'vanished' then 1 else 0 end) as vanished,
+       cast(100.0 * sum(case when outcome = 'vanished' then 1 else 0 end) / count(*) as decimal(5, 1)) as pct_vanished
+from dbo.visit
+where outcome in ('arrived', 'vanished')
+group by line_id
+order by line_id;
+go

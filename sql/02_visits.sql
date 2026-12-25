@@ -1,80 +1,80 @@
-USE $(db);
-GO
+use $(db);
+go
 -- A visit is one bus at one stop on one trip.
 -- Open visits are read back in because the new rows may carry on from them.
-CREATE OR ALTER PROCEDURE dbo.update_visits @to DATETIME2(0) = NULL
-AS
-SET NOCOUNT, XACT_ABORT ON;
-BEGIN TRANSACTION;
+create or alter procedure dbo.update_visits @to datetime2(0) = null
+as
+set nocount, xact_abort on;
+begin transaction;
 
-DECLARE @from DATETIME2(0) = (SELECT done_to FROM dbo.load_state WITH (UPDLOCK, HOLDLOCK));
-SET @to = COALESCE(@to, (SELECT MAX(captured_at) FROM dbo.poll));
+declare @from datetime2(0) = (select done_to from dbo.load_state with (updlock, holdlock));
+set @to = coalesce(@to, (select max(captured_at) from dbo.poll));
 
-WITH source AS (
-    SELECT vehicle_id, stop_id, line_id, captured_at, expected_arrival, seconds_to_stop,
-           CONVERT(DATETIME2(0), NULL) AS open_since
-    FROM dbo.prediction
-    WHERE captured_at > @from AND captured_at <= @to
-    UNION ALL
-    SELECT vehicle_id, stop_id, line_id, last_seen, last_expected, last_seconds, first_seen
-    FROM dbo.visit
-    WHERE outcome = 'open'
+with source as (
+    select vehicle_id, stop_id, line_id, captured_at, expected_arrival, seconds_to_stop,
+           convert(datetime2(0), null) as open_since
+    from dbo.prediction
+    where captured_at > @from and captured_at <= @to
+    union all
+    select vehicle_id, stop_id, line_id, last_seen, last_expected, last_seconds, first_seen
+    from dbo.visit
+    where outcome = 'open'
 ),
-steps AS (
-    SELECT *,
-           LAG(captured_at)      OVER (PARTITION BY vehicle_id, stop_id, line_id ORDER BY captured_at) AS previous_capture,
-           LAG(expected_arrival) OVER (PARTITION BY vehicle_id, stop_id, line_id ORDER BY captured_at) AS previous_expected
-    FROM source
+steps as (
+    select *,
+           lag(captured_at)      over (partition by vehicle_id, stop_id, line_id order by captured_at) as previous_capture,
+           lag(expected_arrival) over (partition by vehicle_id, stop_id, line_id order by captured_at) as previous_expected
+    from source
 ),
-numbered AS (
+numbered as (
     -- new visit if the bus was off the board for 15 minutes or its prediction jumped by 30
-    SELECT *,
-           SUM(CASE WHEN DATEDIFF(SECOND, previous_capture, captured_at) <= 900
-                     AND ABS(DATEDIFF(SECOND, previous_expected, expected_arrival)) <= 1800
-                    THEN 0 ELSE 1 END)
-               OVER (PARTITION BY vehicle_id, stop_id, line_id ORDER BY captured_at ROWS UNBOUNDED PRECEDING) AS visit_no
-    FROM steps
+    select *,
+           sum(case when datediff(second, previous_capture, captured_at) <= 900
+                     and abs(datediff(second, previous_expected, expected_arrival)) <= 1800
+                    then 0 else 1 end)
+               over (partition by vehicle_id, stop_id, line_id order by captured_at rows unbounded preceding) as visit_no
+    from steps
 ),
-ranked AS (
-    SELECT *,
-           COALESCE(MIN(open_since) OVER (PARTITION BY vehicle_id, stop_id, line_id, visit_no),
-                    MIN(captured_at) OVER (PARTITION BY vehicle_id, stop_id, line_id, visit_no)) AS first_seen,
-           ROW_NUMBER() OVER (PARTITION BY vehicle_id, stop_id, line_id, visit_no ORDER BY captured_at DESC) AS newest,
-           MAX(visit_no) OVER (PARTITION BY vehicle_id, stop_id, line_id) AS last_visit_no
-    FROM numbered
+ranked as (
+    select *,
+           coalesce(min(open_since) over (partition by vehicle_id, stop_id, line_id, visit_no),
+                    min(captured_at) over (partition by vehicle_id, stop_id, line_id, visit_no)) as first_seen,
+           row_number() over (partition by vehicle_id, stop_id, line_id, visit_no order by captured_at desc) as newest,
+           max(visit_no) over (partition by vehicle_id, stop_id, line_id) as last_visit_no
+    from numbered
 )
-SELECT vehicle_id, stop_id, line_id, first_seen, captured_at AS last_seen,
-       expected_arrival AS last_expected, seconds_to_stop AS last_seconds,
-       CASE WHEN visit_no < last_visit_no OR DATEDIFF(SECOND, captured_at, @to) > 900
-            THEN 1 ELSE 0 END AS is_closed
-INTO #visit
-FROM ranked
-WHERE newest = 1;
+select vehicle_id, stop_id, line_id, first_seen, captured_at as last_seen,
+       expected_arrival as last_expected, seconds_to_stop as last_seconds,
+       case when visit_no < last_visit_no or datediff(second, captured_at, @to) > 900
+            then 1 else 0 end as is_closed
+into #visit
+from ranked
+where newest = 1;
 
 -- No poll for over 5 minutes means the collector was down, so we don't know if the bus came.
-SELECT v.vehicle_id, v.stop_id, v.line_id, v.first_seen, v.last_seen, v.last_expected, v.last_seconds,
-       CASE WHEN v.is_closed = 0 THEN 'open'
-            WHEN DATEDIFF(SECOND, v.last_seen, n.next_poll) > 300 THEN 'interrupted'
-            WHEN v.last_seconds <= 120 THEN 'arrived'
-            ELSE 'vanished' END AS outcome
-INTO #result
-FROM #visit v
-JOIN (SELECT captured_at, LEAD(captured_at) OVER (ORDER BY captured_at) AS next_poll FROM dbo.poll) n
-  ON n.captured_at = v.last_seen;
+select v.vehicle_id, v.stop_id, v.line_id, v.first_seen, v.last_seen, v.last_expected, v.last_seconds,
+       case when v.is_closed = 0 then 'open'
+            when datediff(second, v.last_seen, n.next_poll) > 300 then 'interrupted'
+            when v.last_seconds <= 120 then 'arrived'
+            else 'vanished' end as outcome
+into #result
+from #visit v
+join (select captured_at, lead(captured_at) over (order by captured_at) as next_poll from dbo.poll) n
+  on n.captured_at = v.last_seen;
 
-UPDATE v
-SET last_seen = r.last_seen, last_expected = r.last_expected, last_seconds = r.last_seconds, outcome = r.outcome
-FROM dbo.visit v
-JOIN #result r ON r.vehicle_id = v.vehicle_id AND r.stop_id = v.stop_id
-              AND r.line_id = v.line_id AND r.first_seen = v.first_seen;
+update v
+set last_seen = r.last_seen, last_expected = r.last_expected, last_seconds = r.last_seconds, outcome = r.outcome
+from dbo.visit v
+join #result r on r.vehicle_id = v.vehicle_id and r.stop_id = v.stop_id
+              and r.line_id = v.line_id and r.first_seen = v.first_seen;
 
-INSERT INTO dbo.visit (vehicle_id, stop_id, line_id, first_seen, last_seen, last_expected, last_seconds, outcome)
-SELECT r.vehicle_id, r.stop_id, r.line_id, r.first_seen, r.last_seen, r.last_expected, r.last_seconds, r.outcome
-FROM #result r
-WHERE NOT EXISTS (SELECT 1 FROM dbo.visit v
-                  WHERE v.vehicle_id = r.vehicle_id AND v.stop_id = r.stop_id
-                    AND v.line_id = r.line_id AND v.first_seen = r.first_seen);
+insert into dbo.visit (vehicle_id, stop_id, line_id, first_seen, last_seen, last_expected, last_seconds, outcome)
+select r.vehicle_id, r.stop_id, r.line_id, r.first_seen, r.last_seen, r.last_expected, r.last_seconds, r.outcome
+from #result r
+where not exists (select 1 from dbo.visit v
+                  where v.vehicle_id = r.vehicle_id and v.stop_id = r.stop_id
+                    and v.line_id = r.line_id and v.first_seen = r.first_seen);
 
-UPDATE dbo.load_state SET done_to = @to WHERE done_to < @to;
-COMMIT;
-GO
+update dbo.load_state set done_to = @to where done_to < @to;
+commit;
+go
