@@ -52,6 +52,10 @@ try
             var capturedAt = now.AddTicks(-ticksOverSecond);
 
             var rows = await FetchAsync(capturedAt);
+            // an empty poll would make every bus look as if it had vanished
+            if (rows.Rows.Count == 0)
+                throw new InvalidOperationException("TfL returned no predictions.");
+
             await SaveAsync(capturedAt, rows);
             Console.WriteLine($"{capturedAt:u} saved {rows.Rows.Count} predictions");
         }
