@@ -39,4 +39,20 @@ public class ArrivalParserTests
 
         Assert.Equal(new DateTime(2027, 7, 4, 9, 5, 0), table.Rows[0]["expected_arrival"]);
     }
+
+    [Fact]
+    public void Skips_records_with_no_vehicle()
+    {
+        var table = Parse("""
+            [{ "lineId": "25", "naptanId": "490006059W",
+               "expectedArrival": "2027-01-04T09:05:00Z", "timeToStation": 300 },
+             { "lineId": "25", "vehicleId": "", "naptanId": "490006059W",
+               "expectedArrival": "2027-01-04T09:05:00Z", "timeToStation": 300 },
+             { "lineId": "25", "vehicleId": "SK20AXV", "naptanId": "490006059W",
+               "expectedArrival": "2027-01-04T09:05:00Z", "timeToStation": 300 }]
+            """);
+
+        var row = Assert.Single(table.Rows.Cast<DataRow>());
+        Assert.Equal("SK20AXV", row["vehicle_id"]);
+    }
 }

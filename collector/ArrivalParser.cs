@@ -16,10 +16,14 @@ public static class ArrivalParser
 
         foreach (var p in arrivals.EnumerateArray())
         {
+            // we can't follow a bus with no id, so leave that record out
+            if (!p.TryGetProperty("vehicleId", out var vehicle) || string.IsNullOrEmpty(vehicle.GetString()))
+                continue;
+
             table.Rows.Add(
                 capturedAt,
                 p.GetProperty("lineId").GetString(),
-                p.GetProperty("vehicleId").GetString(),
+                vehicle.GetString(),
                 p.GetProperty("naptanId").GetString(),
                 p.GetProperty("expectedArrival").GetDateTime().ToUniversalTime(),
                 p.GetProperty("timeToStation").GetInt32());

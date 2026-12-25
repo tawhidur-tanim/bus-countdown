@@ -79,7 +79,12 @@ async Task<DataTable> FetchAsync(DateTime capturedAt)
     await using var body = await response.Content.ReadAsStreamAsync(stop.Token);
     using var json = await JsonDocument.ParseAsync(body, cancellationToken: stop.Token);
 
-    return ArrivalParser.Parse(json.RootElement, capturedAt);
+
+    var rows = ArrivalParser.Parse(json.RootElement, capturedAt);
+    var skipped = json.RootElement.GetArrayLength() - rows.Rows.Count;
+    if (skipped > 0)
+        Console.Error.WriteLine($"{capturedAt:u} skipped {skipped} predictions with no vehicle id");
+    return rows;
 }
 
 // Same transaction for both tables, so if a poll row is missing its predictions are missing too.
