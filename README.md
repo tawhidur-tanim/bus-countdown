@@ -6,17 +6,22 @@ There are no accuracy results yet, as the collector has only run live for a few 
 
 ## Running it
 
-You need Docker and a free [TfL API key](https://api-portal.tfl.gov.uk/). Copy `.env.example` to `.env`, fill it in, then:
+You need SQL Server 2019 or later, `sqlcmd`, the .NET 9 SDK and a free [TfL API key](https://api-portal.tfl.gov.uk/). In PowerShell:
 
+```powershell
+sqlcmd -S localhost -E -C -I -b -W -v db=BusTimes -i sql/01_tables.sql
+sqlcmd -S localhost -E -C -I -b -W -v db=BusTimes -i sql/02_visits.sql
+$env:TFL_APP_KEY = '<your key>'
+dotnet run --project collector
 ```
-docker compose up -d --build
-bash run.sh sql/01_tables.sql
-bash run.sh sql/02_visits.sql
+
+The collector uses `localhost` and your Windows login, and Ctrl+C stops it. To change the server or the routes, set `BUS_DB` (a connection string) or `BUS_LINES`. Ten routes is a few million rows a day.
+
+Leave it for a few hours, then get the results:
+
+```powershell
+sqlcmd -S localhost -E -C -I -b -W -v db=BusTimes -i sql/03_accuracy.sql
 ```
-
-The collector logs errors until the tables exist. Ten routes is a few million rows a day.
-
-Leave it for a few hours, then run `bash run.sh sql/03_accuracy.sql` for the results.
 
 ## How arrivals are worked out
 
@@ -30,13 +35,10 @@ The predictions table is a columnstore with weekly partitions. I timed six desig
 
 ## Tests
 
-`dotnet test collector-tests` covers the parsing and needs the .NET 10 SDK. The SQL tests take several minutes and use their own database:
+`dotnet test collector-tests` covers the parsing. The SQL tests take a few minutes and use their own database, `BusTest`:
 
-```
-bash run.sh sql/01_tables.sql BusTest
-bash run.sh sql/02_visits.sql BusTest
-bash run.sh tests/simulate.sql BusTest
-bash run.sh tests/check_visits.sql BusTest
+```powershell
+powershell -ExecutionPolicy Bypass -File run-tests.ps1
 ```
 
 On simulated buses with a 20-minute outage, every arrived or vanished visit was right, and loading in slices matched one full run.

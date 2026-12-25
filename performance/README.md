@@ -19,9 +19,20 @@ Deleting a day from the plain columnstore took 22.8 seconds. Truncating a one-da
 
 Passing `nvarchar` parameters, the .NET default for strings, took the covering index lookup from 0.1 ms to 849 ms because the columns are `varchar` and it could no longer seek.
 
-To run it again, after `tests/simulate.sql` and `tests/check_visits.sql`:
+To run it again, after `run-tests.ps1`:
 
+```powershell
+sqlcmd -S localhost -E -C -I -b -W -v db=BusTest -i performance/load_designs.sql
+sqlcmd -S localhost -E -C -I -b -W -v db=BusTest -i performance/compare_indexes.sql
 ```
-bash run.sh performance/load_designs.sql BusTest
-bash run.sh performance/compare_indexes.sql BusTest
-```
+
+## Loading visits
+
+On SQL Server 2019, `update_visits` was slow when a big load followed a small one. It reused the plan and the memory from the small load, so the sorts spilled to disk.
+
+It now gets a new plan for each load and sorts fewer rows. I timed one 12-hour load of 2.8 million predictions, straight after a one-minute load:
+
+| Version | Time |
+|---|---|
+| Before | stopped after 2 minutes |
+| After | 5 seconds |
