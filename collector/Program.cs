@@ -1,22 +1,17 @@
 using System.Data;
-using System.Runtime.InteropServices;
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
 
-string Setting(string name, string? fallback = null)
+string Setting(string name, string fallback)
 {
     var value = Environment.GetEnvironmentVariable(name);
-    if (!string.IsNullOrEmpty(value))
-        return value;
-    if (fallback != null)
-        return fallback;
-    throw new InvalidOperationException($"Set the {name} environment variable.");
+    return string.IsNullOrEmpty(value) ? fallback : value;
 }
 
-var connectionString = Setting("BUS_DB");
+var connectionString = Setting("BUS_DB", "Server=localhost;Database=BusTimes;Integrated Security=True;TrustServerCertificate=True");
 var apiBase = Setting("TFL_API", "https://api.tfl.gov.uk");
 var appKey = Setting("TFL_APP_KEY", "none");
-var lines = Setting("BUS_LINES");
+var lines = Setting("BUS_LINES", "25,38,73,149,279,18,29,109,176,243");
 var pollSeconds = int.Parse(Setting("POLL_SECONDS", "60"));
 
 using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
@@ -30,13 +25,6 @@ Console.CancelKeyPress += (sender, e) =>
     e.Cancel = true;
     stop.Cancel();
 };
-
-// docker stop sends SIGTERM, which CancelKeyPress doesn't catch
-using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
-{
-    context.Cancel = true;
-    stop.Cancel();
-});
 
 using var timer = new PeriodicTimer(TimeSpan.FromSeconds(pollSeconds));
 try
