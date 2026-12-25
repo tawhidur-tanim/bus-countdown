@@ -55,3 +55,12 @@ BEGIN
     INSERT INTO dbo.load_state VALUES ('20000101');
 END;
 GO
+-- The collector's own login. sqlcmd reads the password from the container's environment.
+-- SqlBulkCopy needs SELECT as well, to look up the column types.
+IF SUSER_ID('bus_collector') IS NULL
+    CREATE LOGIN bus_collector WITH PASSWORD = '$(COLLECTOR_PASSWORD)';
+IF USER_ID('bus_collector') IS NULL
+    CREATE USER bus_collector FOR LOGIN bus_collector;
+GRANT INSERT ON dbo.poll TO bus_collector;
+GRANT SELECT, INSERT ON dbo.prediction TO bus_collector;
+GO
