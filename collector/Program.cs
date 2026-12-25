@@ -3,33 +3,54 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
 
-string Setting(string name, string? fallback = null) =>
-    Environment.GetEnvironmentVariable(name) is { Length: > 0 } value ? value
-    : fallback ?? throw new InvalidOperationException($"Set the {name} environment variable.");
+string Setting(string name, string? fallback = null)
+{
+    var value = Environment.GetEnvironmentVariable(name);
+    if (!string.IsNullOrEmpty(value))
+        return value;
+    if (fallback != null)
+        return fallback;
+    throw new InvalidOperationException($"Set the {name} environment variable.");
+}
 
 var connectionString = Setting("BUS_DB");
 var apiBase = Setting("TFL_API", "https://api.tfl.gov.uk");
 var appKey = Setting("TFL_APP_KEY", "none");
 var lines = Setting("BUS_LINES");
-var interval = TimeSpan.FromSeconds(int.Parse(Setting("POLL_SECONDS", "60")));
+var pollSeconds = int.Parse(Setting("POLL_SECONDS", "60"));
 
 using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-if (appKey != "none") http.DefaultRequestHeaders.Add("app_key", appKey);
+if (appKey != "none")
+    http.DefaultRequestHeaders.Add("app_key", appKey);
 
 using var stop = new CancellationTokenSource();
-Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
-// docker stop sends SIGTERM
-using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, c => { c.Cancel = true; stop.Cancel(); });
 
-using var timer = new PeriodicTimer(interval);
+// Cancel = true stops .NET killing the process straight away, so the loop can finish.
+Console.CancelKeyPress += (sender, e) =>
+{
+    e.Cancel = true;
+    stop.Cancel();
+};
+
+// docker stop sends SIGTERM, which CancelKeyPress doesn't catch
+using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
+{
+    context.Cancel = true;
+    stop.Cancel();
+});
+
+using var timer = new PeriodicTimer(TimeSpan.FromSeconds(pollSeconds));
 try
 {
     do
     {
         try
         {
+            // captured_at is DATETIME2(0), so drop the fraction of a second here
             var now = DateTime.UtcNow;
-            var capturedAt = new DateTime(now.Ticks - now.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc);
+            var ticksOverSecond = now.Ticks % TimeSpan.TicksPerSecond;
+            var capturedAt = now.AddTicks(-ticksOverSecond);
+
             var rows = await FetchAsync(capturedAt);
             await SaveAsync(capturedAt, rows);
             Console.WriteLine($"{capturedAt:u} saved {rows.Rows.Count} predictions");
@@ -41,7 +62,10 @@ try
     }
     while (await timer.WaitForNextTickAsync(stop.Token));
 }
-catch (OperationCanceledException) { Console.WriteLine("Stopped."); }
+catch (OperationCanceledException)
+{
+    Console.WriteLine("Stopped.");
+}
 
 async Task<DataTable> FetchAsync(DateTime capturedAt)
 {
@@ -71,7 +95,7 @@ async Task<DataTable> FetchAsync(DateTime capturedAt)
     return table;
 }
 
-// The poll row is written with the predictions, so a missing poll always means a gap in the data.
+// Same transaction for both tables, so if a poll row is missing its predictions are missing too.
 async Task SaveAsync(DateTime capturedAt, DataTable rows)
 {
     await using var connection = new SqlConnection(connectionString);
@@ -81,7 +105,9 @@ async Task SaveAsync(DateTime capturedAt, DataTable rows)
     using (var bulk = new SqlBulkCopy(connection, SqlBulkCopyOptions.Default, transaction))
     {
         bulk.DestinationTableName = "dbo.prediction";
-        foreach (DataColumn column in rows.Columns) bulk.ColumnMappings.Add(column.ColumnName, column.ColumnName);
+        foreach (DataColumn column in rows.Columns)
+            bulk.ColumnMappings.Add(column.ColumnName, column.ColumnName);
+
         await bulk.WriteToServerAsync(rows, stop.Token);
     }
 
@@ -89,5 +115,6 @@ async Task SaveAsync(DateTime capturedAt, DataTable rows)
     poll.Parameters.Add("@at", SqlDbType.DateTime2).Value = capturedAt;
     poll.Parameters.Add("@rows", SqlDbType.Int).Value = rows.Rows.Count;
     await poll.ExecuteNonQueryAsync(stop.Token);
+
     await transaction.CommitAsync(stop.Token);
 }
