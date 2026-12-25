@@ -51,7 +51,7 @@ Two other results:
 You need Docker and a free [TfL API key](https://api-portal.tfl.gov.uk/).
 
 1. Copy `.env.example` to `.env` and fill it in.
-2. `docker compose up -d --build`. The collector logs errors until the tables exist.
+2. `docker compose up -d --build`. It waits for SQL Server to be ready, then the collector logs errors until the tables exist.
 3. `bash run.sh sql/01_tables.sql`, then `bash run.sh sql/02_visits.sql`
 4. `docker compose logs -f collector` to check it is saving.
 5. `bash run.sh sql/03_accuracy.sql` for the results.
