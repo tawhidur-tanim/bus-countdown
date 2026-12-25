@@ -79,7 +79,6 @@ async Task<DataTable> FetchAsync(DateTime capturedAt)
     await using var body = await response.Content.ReadAsStreamAsync(stop.Token);
     using var json = await JsonDocument.ParseAsync(body, cancellationToken: stop.Token);
 
-
     var rows = ArrivalParser.Parse(json.RootElement, capturedAt);
     var skipped = json.RootElement.GetArrayLength() - rows.Rows.Count;
     if (skipped > 0)
