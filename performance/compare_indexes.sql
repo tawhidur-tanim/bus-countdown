@@ -1,69 +1,69 @@
 -- Run load_designs.sql first.
-USE $(db);
-GO
-DROP TABLE IF EXISTS dbo.timing;
-CREATE TABLE dbo.timing (query VARCHAR(30), design VARCHAR(30), elapsed_ms DECIMAL(10, 1), cpu_ms DECIMAL(10, 1),
-                         reads BIGINT, segments_read BIGINT, segments_skipped BIGINT, answer VARCHAR(60));
-GO
--- Keeps the fastest of six runs. The NEWID comment is there to find the query again in the stats view.
-CREATE OR ALTER PROCEDURE dbo.time_query @query VARCHAR(30), @design VARCHAR(30), @sql NVARCHAR(MAX)
-AS
-SET NOCOUNT ON;
-DECLARE @i INT = 0, @answer VARCHAR(60);
-SET @sql = CONCAT('/* ', @query, ' ', @design, ' ', NEWID(), ' */ ', REPLACE(@sql, '{t}', CONCAT('dbo.', @design)));
-WHILE @i < 6
-BEGIN
-    EXEC sp_executesql @sql, N'@answer VARCHAR(60) OUTPUT', @answer OUTPUT;
-    SET @i += 1;
-END;
-INSERT INTO dbo.timing
-SELECT @query, @design, s.min_elapsed_time / 1000.0, s.min_worker_time / 1000.0, s.last_logical_reads,
+use $(db);
+go
+drop table if exists dbo.timing;
+create table dbo.timing (query varchar(30), design varchar(30), elapsed_ms decimal(10, 1), cpu_ms decimal(10, 1),
+                         reads bigint, segments_read bigint, segments_skipped bigint, answer varchar(60));
+go
+-- Keeps the fastest of six runs. The newid comment is there to find the query again in the stats view.
+create or alter procedure dbo.time_query @query varchar(30), @design varchar(30), @sql nvarchar(max)
+as
+set nocount on;
+declare @i int = 0, @answer varchar(60);
+set @sql = concat('/* ', @query, ' ', @design, ' ', newid(), ' */ ', replace(@sql, '{t}', concat('dbo.', @design)));
+while @i < 6
+begin
+    exec sp_executesql @sql, N'@answer varchar(60) output', @answer output;
+    set @i += 1;
+end;
+insert into dbo.timing
+select @query, @design, s.min_elapsed_time / 1000.0, s.min_worker_time / 1000.0, s.last_logical_reads,
        s.last_columnstore_segment_reads, s.last_columnstore_segment_skips, @answer
-FROM sys.dm_exec_query_stats s
-CROSS APPLY sys.dm_exec_sql_text(s.sql_handle) t
-WHERE t.text LIKE '%' + SUBSTRING(@sql, CHARINDEX(@design, @sql) + LEN(@design) + 1, 36) + '%'
-  AND t.text NOT LIKE '%dm_exec_query_stats%';
-GO
-DECLARE @design VARCHAR(30);
-DECLARE designs CURSOR LOCAL FAST_FORWARD FOR
-    SELECT name FROM (VALUES ('p_heap'), ('p_row'), ('p_row_covering'), ('p_columnstore'), ('p_partitioned'), ('p_both')) d (name);
-OPEN designs;
-FETCH NEXT FROM designs INTO @design;
-WHILE @@FETCH_STATUS = 0
-BEGIN
-    EXEC dbo.time_query 'one bus, one stop', @design,
-        N'SELECT @answer = CONCAT(COUNT(*), '' '', MAX(expected_arrival)) FROM {t}
-          WHERE vehicle_id = ''BUS512'' AND stop_id = ''STOP5-20'' AND captured_at >= ''20270106'' AND captured_at < ''20270107''';
-    EXEC dbo.time_query 'one day by route', @design,
-        N'SELECT @answer = CONCAT(COUNT(*), '' '', SUM(total)) FROM (
-              SELECT line_id, SUM(CONVERT(BIGINT, seconds_to_stop)) AS total FROM {t}
-              WHERE captured_at >= ''20270106'' AND captured_at < ''20270107'' GROUP BY line_id) d';
-    EXEC dbo.time_query 'varchar parameter', @design,
-        N'DECLARE @bus VARCHAR(12) = ''BUS512'', @stop VARCHAR(16) = ''STOP5-20'';
-          SELECT @answer = CONCAT(COUNT(*), '' '', MAX(expected_arrival)) FROM {t}
-          WHERE vehicle_id = @bus AND stop_id = @stop AND captured_at >= ''20270106'' AND captured_at < ''20270107''';
-    EXEC dbo.time_query 'nvarchar parameter', @design,
-        N'DECLARE @bus NVARCHAR(12) = N''BUS512'', @stop NVARCHAR(16) = N''STOP5-20'';
-          SELECT @answer = CONCAT(COUNT(*), '' '', MAX(expected_arrival)) FROM {t}
-          WHERE vehicle_id = @bus AND stop_id = @stop AND captured_at >= ''20270106'' AND captured_at < ''20270107''';
-    FETCH NEXT FROM designs INTO @design;
-END;
-GO
-SELECT query, design, elapsed_ms, cpu_ms, reads, segments_read, segments_skipped, answer FROM dbo.timing ORDER BY query, design;
+from sys.dm_exec_query_stats s
+cross apply sys.dm_exec_sql_text(s.sql_handle) t
+where t.text like '%' + substring(@sql, charindex(@design, @sql) + len(@design) + 1, 36) + '%'
+  and t.text not like '%dm_exec_query_stats%';
+go
+declare @design varchar(30);
+declare designs cursor local fast_forward for
+    select name from (values ('p_heap'), ('p_row'), ('p_row_covering'), ('p_columnstore'), ('p_partitioned'), ('p_both')) d (name);
+open designs;
+fetch next from designs into @design;
+while @@fetch_status = 0
+begin
+    exec dbo.time_query 'one bus, one stop', @design,
+        N'select @answer = concat(count(*), '' '', max(expected_arrival)) from {t}
+          where vehicle_id = ''BUS512'' and stop_id = ''STOP5-20'' and captured_at >= ''20270106'' and captured_at < ''20270107''';
+    exec dbo.time_query 'one day by route', @design,
+        N'select @answer = concat(count(*), '' '', sum(total)) from (
+              select line_id, sum(convert(bigint, seconds_to_stop)) as total from {t}
+              where captured_at >= ''20270106'' and captured_at < ''20270107'' group by line_id) d';
+    exec dbo.time_query 'varchar parameter', @design,
+        N'declare @bus varchar(12) = ''BUS512'', @stop varchar(16) = ''STOP5-20'';
+          select @answer = concat(count(*), '' '', max(expected_arrival)) from {t}
+          where vehicle_id = @bus and stop_id = @stop and captured_at >= ''20270106'' and captured_at < ''20270107''';
+    exec dbo.time_query 'nvarchar parameter', @design,
+        N'declare @bus nvarchar(12) = N''BUS512'', @stop nvarchar(16) = N''STOP5-20'';
+          select @answer = concat(count(*), '' '', max(expected_arrival)) from {t}
+          where vehicle_id = @bus and stop_id = @stop and captured_at >= ''20270106'' and captured_at < ''20270107''';
+    fetch next from designs into @design;
+end;
+go
+select query, design, elapsed_ms, cpu_ms, reads, segments_read, segments_skipped, answer from dbo.timing order by query, design;
 
-SELECT OBJECT_NAME(object_id) AS design, CAST(SUM(used_page_count) / 128.0 AS INT) AS size_mb
-FROM sys.dm_db_partition_stats
-WHERE OBJECT_NAME(object_id) LIKE 'p[_]%'
-GROUP BY object_id
-ORDER BY design;
-GO
+select object_name(object_id) as design, cast(sum(used_page_count) / 128.0 as int) as size_mb
+from sys.dm_db_partition_stats
+where object_name(object_id) like 'p[_]%'
+group by object_id
+order by design;
+go
 -- Remove the oldest day both ways. Partition 2 is 4 January.
-DECLARE @t DATETIME2 = SYSDATETIME();
-DELETE FROM dbo.p_columnstore WHERE captured_at < '20270105';
-DECLARE @delete_ms INT = DATEDIFF(MILLISECOND, @t, SYSDATETIME());
-SET @t = SYSDATETIME();
-TRUNCATE TABLE dbo.p_partitioned WITH (PARTITIONS (2));
-SELECT @delete_ms AS delete_ms, DATEDIFF(MILLISECOND, @t, SYSDATETIME()) AS truncate_partition_ms,
-       (SELECT COUNT(*) FROM dbo.p_columnstore) AS rows_left_after_delete,
-       (SELECT COUNT(*) FROM dbo.p_partitioned) AS rows_left_after_truncate;
-GO
+declare @t datetime2 = sysdatetime();
+delete from dbo.p_columnstore where captured_at < '20270105';
+declare @delete_ms int = datediff(millisecond, @t, sysdatetime());
+set @t = sysdatetime();
+truncate table dbo.p_partitioned with (partitions (2));
+select @delete_ms as delete_ms, datediff(millisecond, @t, sysdatetime()) as truncate_partition_ms,
+       (select count(*) from dbo.p_columnstore) as rows_left_after_delete,
+       (select count(*) from dbo.p_partitioned) as rows_left_after_truncate;
+go

@@ -1,56 +1,56 @@
 -- Four days of made-up predictions where the real arrival is known.
 -- 10 routes, 40 buses each, a 30-stop trip every 90 minutes. 1 trip in 10 vanishes part way.
-USE $(db);
-GO
-IF DB_NAME() = 'BusTimes' THROW 50000, 'Use a test database, not BusTimes.', 1;
-GO
-TRUNCATE TABLE dbo.prediction;
-TRUNCATE TABLE dbo.poll;
-TRUNCATE TABLE dbo.visit;
-UPDATE dbo.load_state SET done_to = '20000101';
-DROP TABLE IF EXISTS dbo.true_visit;
+use $(db);
+go
+if db_name() = 'BusTimes' throw 50000, 'Use a test database, not BusTimes.', 1;
+go
+truncate table dbo.prediction;
+truncate table dbo.poll;
+truncate table dbo.visit;
+update dbo.load_state set done_to = '20000101';
+drop table if exists dbo.true_visit;
 
-DECLARE @start DATETIME2(0) = '20270104', @minutes INT = 4 * 1440;
+declare @start datetime2(0) = '20270104', @minutes int = 4 * 1440;
 
-WITH trip AS (
-    SELECT l.value AS line_no, b.value AS bus_no, t.value AS trip_no,
-           t.value * 5400 + b.value * 135 AS start_sec,
-           CONVERT(BINARY(4), HASHBYTES('MD5', CONCAT(l.value, '-', b.value, '-', t.value))) AS h
-    FROM GENERATE_SERIES(1, 10) l
-    CROSS JOIN GENERATE_SERIES(0, 39) b
-    CROSS JOIN GENERATE_SERIES(0, 63) t
+with trip as (
+    select l.value as line_no, b.value as bus_no, t.value as trip_no,
+           t.value * 5400 + b.value * 135 as start_sec,
+           convert(binary(4), hashbytes('MD5', concat(l.value, '-', b.value, '-', t.value))) as h
+    from generate_series(1, 10) l
+    cross join generate_series(0, 39) b
+    cross join generate_series(0, 63) t
 ),
-trip2 AS (
-    SELECT line_no, bus_no, trip_no, start_sec,
-           CONVERT(INT, SUBSTRING(h, 1, 1)) / 255.0 * 0.35 AS late,
-           CASE WHEN CONVERT(INT, SUBSTRING(h, 2, 1)) < 26
-                THEN 5 + CONVERT(INT, SUBSTRING(h, 3, 1)) % 20 ELSE 99 END AS gone_from_stop
-    FROM trip
+trip2 as (
+    select line_no, bus_no, trip_no, start_sec,
+           convert(int, substring(h, 1, 1)) / 255.0 * 0.35 as late,
+           case when convert(int, substring(h, 2, 1)) < 26
+                then 5 + convert(int, substring(h, 3, 1)) % 20 else 99 end as gone_from_stop
+    from trip
 )
-SELECT CONCAT('R', line_no) AS line_id, CONCAT('BUS', line_no * 100 + bus_no) AS vehicle_id,
-       CONCAT('STOP', line_no, '-', s.value) AS stop_id, trip_no, late,
-       CONVERT(INT, start_sec + s.value * 120 * (1 + late)) AS arrive_sec,
-       CASE WHEN s.value >= gone_from_stop THEN 1 ELSE 0 END AS vanishes
-INTO dbo.true_visit
-FROM trip2
-CROSS JOIN GENERATE_SERIES(1, 30) s;
+select concat('R', line_no) as line_id, concat('BUS', line_no * 100 + bus_no) as vehicle_id,
+       concat('STOP', line_no, '-', s.value) as stop_id, trip_no, late,
+       convert(int, start_sec + s.value * 120 * (1 + late)) as arrive_sec,
+       case when s.value >= gone_from_stop then 1 else 0 end as vanishes
+into dbo.true_visit
+from trip2
+cross join generate_series(1, 30) s;
 
 -- Late buses look too early at first, less so as they get close.
 -- Vanishing buses drop out six minutes before they were due.
-INSERT INTO dbo.prediction WITH (TABLOCK) (captured_at, line_id, vehicle_id, stop_id, expected_arrival, seconds_to_stop)
-SELECT DATEADD(MINUTE, m.value, @start), v.line_id, v.vehicle_id, v.stop_id,
-       DATEADD(SECOND, m.value * 60 + p.seconds, @start), p.seconds
-FROM dbo.true_visit v
-CROSS APPLY GENERATE_SERIES(GREATEST(0, (v.arrive_sec - 1800) / 60 + 1), LEAST(@minutes - 1, v.arrive_sec / 60), 1) m
-CROSS APPLY (SELECT v.arrive_sec - m.value * 60 AS remaining) r
-CROSS APPLY (SELECT CONVERT(INT, r.remaining / (1 + v.late * r.remaining / 1800)) AS seconds) p
-WHERE v.arrive_sec < @minutes * 60 + 1800
-  AND (v.vanishes = 0 OR r.remaining >= 360)
-ORDER BY m.value;
+insert into dbo.prediction with (tablock) (captured_at, line_id, vehicle_id, stop_id, expected_arrival, seconds_to_stop)
+select dateadd(minute, m.value, @start), v.line_id, v.vehicle_id, v.stop_id,
+       dateadd(second, m.value * 60 + p.seconds, @start), p.seconds
+from dbo.true_visit v
+cross apply generate_series(greatest(0, (v.arrive_sec - 1800) / 60 + 1), least(@minutes - 1, v.arrive_sec / 60), 1) m
+cross apply (select v.arrive_sec - m.value * 60 as remaining) r
+cross apply (select convert(int, r.remaining / (1 + v.late * r.remaining / 1800)) as seconds) p
+where v.arrive_sec < @minutes * 60 + 1800
+  and (v.vanishes = 0 or r.remaining >= 360)
+order by m.value;
 
-INSERT INTO dbo.poll
-SELECT captured_at, COUNT(*) FROM dbo.prediction GROUP BY captured_at;
-SELECT COUNT(*) AS polls, SUM(row_count) AS predictions FROM dbo.poll;
-GO
-CREATE CLUSTERED INDEX cx_true_visit ON dbo.true_visit (vehicle_id, stop_id, arrive_sec);
-GO
+insert into dbo.poll
+select captured_at, count(*) from dbo.prediction group by captured_at;
+select count(*) as polls, sum(row_count) as predictions from dbo.poll;
+go
+create clustered index cx_true_visit on dbo.true_visit (vehicle_id, stop_id, arrive_sec);
+go

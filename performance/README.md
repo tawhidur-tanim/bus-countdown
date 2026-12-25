@@ -17,7 +17,7 @@ This was a bulk load. The collector adds about 3,400 rows at a time, so the newe
 
 Deleting a day from the plain columnstore took 22.8 seconds. Truncating a one-day partition took 4 ms.
 
-Passing `NVARCHAR` parameters, the .NET default for strings, took the covering index lookup from 0.1 ms to 849 ms because the columns are `VARCHAR` and it could no longer seek.
+Passing `nvarchar` parameters, the .NET default for strings, took the covering index lookup from 0.1 ms to 849 ms because the columns are `varchar` and it could no longer seek.
 
 To run it again, after `tests/simulate.sql` and `tests/check_visits.sql`:
 
