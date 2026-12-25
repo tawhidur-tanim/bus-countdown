@@ -79,25 +79,7 @@ async Task<DataTable> FetchAsync(DateTime capturedAt)
     await using var body = await response.Content.ReadAsStreamAsync(stop.Token);
     using var json = await JsonDocument.ParseAsync(body, cancellationToken: stop.Token);
 
-    var table = new DataTable();
-    table.Columns.Add("captured_at", typeof(DateTime));
-    table.Columns.Add("line_id", typeof(string));
-    table.Columns.Add("vehicle_id", typeof(string));
-    table.Columns.Add("stop_id", typeof(string));
-    table.Columns.Add("expected_arrival", typeof(DateTime));
-    table.Columns.Add("seconds_to_stop", typeof(int));
-
-    foreach (var p in json.RootElement.EnumerateArray())
-    {
-        table.Rows.Add(
-            capturedAt,
-            p.GetProperty("lineId").GetString(),
-            p.GetProperty("vehicleId").GetString(),
-            p.GetProperty("naptanId").GetString(),
-            p.GetProperty("expectedArrival").GetDateTime().ToUniversalTime(),
-            p.GetProperty("timeToStation").GetInt32());
-    }
-    return table;
+    return ArrivalParser.Parse(json.RootElement, capturedAt);
 }
 
 // Same transaction for both tables, so if a poll row is missing its predictions are missing too.
