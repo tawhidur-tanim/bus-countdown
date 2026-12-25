@@ -42,7 +42,7 @@ Two other results:
 
 ## Tests
 
-`tests/simulate.sql` creates buses with known arrivals, and `tests/check_visits.sql` processes them in uneven slices with a 20-minute outage. The result was identical to a single full run. Every visit marked arrived or vanished was right, and the outage was not counted as vanished buses. Simulated data is tidier than the real feed.
+`tests/simulate.sql` creates buses with known arrivals, and `tests/check_visits.sql` processes them in uneven slices with a 20-minute outage. The result was identical to a single full run. Every visit marked arrived or vanished was right, and the outage was not counted as vanished buses. The script stops with an error if any of this fails. Simulated data is tidier than the real feed.
 
 `collector-tests/` has a few C# tests for reading the TfL response. Run them with `dotnet test collector-tests` (needs the .NET 10 SDK).
 
