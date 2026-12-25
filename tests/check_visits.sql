@@ -16,7 +16,7 @@ EXEC dbo.update_visits '20270105 11:59';
 EXEC dbo.update_visits '20270105 12:21';
 EXEC dbo.update_visits '20270106 18:00';
 EXEC dbo.update_visits;
-EXEC dbo.update_visits;   -- no new data this time
+EXEC dbo.update_visits;
 DROP TABLE IF EXISTS #sliced, #outcome;
 SELECT * INTO #sliced FROM dbo.visit;
 

@@ -35,7 +35,7 @@ INTO dbo.true_visit
 FROM trip2
 CROSS JOIN GENERATE_SERIES(1, 30) s;
 
--- Late buses look too early when far away and get more accurate as they get close.
+-- Late buses look too early at first, less so as they get close.
 -- Vanishing buses drop out six minutes before they were due.
 INSERT INTO dbo.prediction WITH (TABLOCK) (captured_at, line_id, vehicle_id, stop_id, expected_arrival, seconds_to_stop)
 SELECT DATEADD(MINUTE, m.value, @start), v.line_id, v.vehicle_id, v.stop_id,
