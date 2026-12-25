@@ -2,8 +2,8 @@ USE $(db);
 GO
 EXEC dbo.update_visits;
 GO
--- Above 0 means the bus came later than promised. The last prediction is our
--- estimate of the arrival, so it isn't scored.
+-- Positive error = the bus came later than predicted.
+-- The last prediction is used as the arrival time, so it is left out here.
 CREATE OR ALTER VIEW dbo.prediction_error AS
 SELECT p.line_id, p.captured_at,
        CASE WHEN p.seconds_to_stop <  300 THEN '1. under 5 min'

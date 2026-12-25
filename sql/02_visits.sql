@@ -1,7 +1,7 @@
 USE $(db);
 GO
--- Groups new predictions into visits (one bus, one stop, one trip).
--- Reads only rows added since the last run, plus the visits still open.
+-- A visit is one bus at one stop on one trip.
+-- Open visits are read back in because the new rows may carry on from them.
 CREATE OR ALTER PROCEDURE dbo.update_visits @to DATETIME2(0) = NULL
 AS
 SET NOCOUNT, XACT_ABORT ON;
@@ -27,7 +27,7 @@ steps AS (
     FROM source
 ),
 numbered AS (
-    -- 15 minutes unseen, or a 30-minute jump in the prediction, starts a new visit
+    -- new visit if the bus was off the board for 15 minutes or its prediction jumped by 30
     SELECT *,
            SUM(CASE WHEN DATEDIFF(SECOND, previous_capture, captured_at) <= 900
                      AND ABS(DATEDIFF(SECOND, previous_expected, expected_arrival)) <= 1800
@@ -51,7 +51,7 @@ INTO #visit
 FROM ranked
 WHERE newest = 1;
 
--- If the next poll is more than 5 minutes later, the collector was down and we can't tell.
+-- No poll for over 5 minutes means the collector was down, so we don't know if the bus came.
 SELECT v.vehicle_id, v.stop_id, v.line_id, v.first_seen, v.last_seen, v.last_expected, v.last_seconds,
        CASE WHEN v.is_closed = 0 THEN 'open'
             WHEN DATEDIFF(SECOND, v.last_seen, n.next_poll) > 300 THEN 'interrupted'
