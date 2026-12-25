@@ -2,7 +2,7 @@
 
 How far out are the countdowns at London bus stops, and how often does a bus vanish from the board before it arrives? Transport for London (TfL) publishes live predictions but not actual arrivals, so this project collects the predictions every minute and works out the rest in SQL Server. Built with C#, SQL Server and Docker.
 
-**Status:** the collector and SQL work on the live TfL feed, tested for a few minutes, and the SQL on 22.7 million simulated predictions. I need a longer run before I can say how accurate the countdowns are.
+**Status:** I've tested the collector on the live TfL feed for a few minutes and the SQL on 22.7 million simulated predictions. I need a longer run before I can say how accurate the countdowns are.
 
 ## How it works
 
