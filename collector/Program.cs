@@ -62,7 +62,8 @@ try
     }
     while (await timer.WaitForNextTickAsync(stop.Token));
 }
-catch (OperationCanceledException)
+// Stopping in the middle of a save can throw SqlException as well as OperationCanceledException
+catch (Exception) when (stop.IsCancellationRequested)
 {
     Console.WriteLine("Stopped.");
 }
