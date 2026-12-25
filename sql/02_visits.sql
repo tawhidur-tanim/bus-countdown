@@ -22,34 +22,40 @@ with source as (
 ),
 steps as (
     select *,
-           lag(captured_at)      over (partition by vehicle_id, stop_id, line_id order by captured_at) as previous_capture,
-           lag(expected_arrival) over (partition by vehicle_id, stop_id, line_id order by captured_at) as previous_expected
+           lag(captured_at)       over (partition by vehicle_id, stop_id, line_id order by captured_at) as previous_capture,
+           lag(expected_arrival)  over (partition by vehicle_id, stop_id, line_id order by captured_at) as previous_expected,
+           lead(captured_at)      over (partition by vehicle_id, stop_id, line_id order by captured_at) as next_capture,
+           lead(expected_arrival) over (partition by vehicle_id, stop_id, line_id order by captured_at) as next_expected
     from source
 ),
-numbered as (
+edges as (
     -- new visit if the bus was off the board for 15 minutes or its prediction jumped by 30
     select *,
-           sum(case when datediff(second, previous_capture, captured_at) <= 900
-                     and abs(datediff(second, previous_expected, expected_arrival)) <= 1800
-                    then 0 else 1 end)
-               over (partition by vehicle_id, stop_id, line_id order by captured_at rows unbounded preceding) as visit_no
+           case when datediff(second, previous_capture, captured_at) <= 900
+                 and abs(datediff(second, previous_expected, expected_arrival)) <= 1800
+                then 0 else 1 end as is_first,
+           case when datediff(second, captured_at, next_capture) <= 900
+                 and abs(datediff(second, expected_arrival, next_expected)) <= 1800
+                then 0 else 1 end as is_last
     from steps
 ),
-ranked as (
+visits as (
+    -- only the first and last row of each visit are needed from here
     select *,
-           coalesce(min(open_since) over (partition by vehicle_id, stop_id, line_id, visit_no),
-                    min(captured_at) over (partition by vehicle_id, stop_id, line_id, visit_no)) as first_seen,
-           row_number() over (partition by vehicle_id, stop_id, line_id, visit_no order by captured_at desc) as newest,
-           max(visit_no) over (partition by vehicle_id, stop_id, line_id) as last_visit_no
-    from numbered
+           case when is_first = 1 then coalesce(open_since, captured_at)
+                else lag(coalesce(open_since, captured_at)) over (partition by vehicle_id, stop_id, line_id order by captured_at)
+                end as first_seen
+    from edges
+    where is_first = 1 or is_last = 1
 )
 select vehicle_id, stop_id, line_id, first_seen, captured_at as last_seen,
        expected_arrival as last_expected, seconds_to_stop as last_seconds,
-       case when visit_no < last_visit_no or datediff(second, captured_at, @to) > 900
+       case when next_capture is not null or datediff(second, captured_at, @to) > 900
             then 1 else 0 end as is_closed
 into #visit
-from ranked
-where newest = 1;
+from visits
+where is_last = 1
+option (recompile);   -- load sizes vary a lot, and a plan made for a small one is very slow on a big one
 
 -- No poll for over 5 minutes means the collector was down, so we don't know if the bus came.
 select v.vehicle_id, v.stop_id, v.line_id, v.first_seen, v.last_seen, v.last_expected, v.last_seconds,
