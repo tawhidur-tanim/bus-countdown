@@ -25,7 +25,6 @@ if (appKey != "none")
 
 using var stop = new CancellationTokenSource();
 
-// Cancel = true stops .NET killing the process straight away, so the loop can finish.
 Console.CancelKeyPress += (sender, e) =>
 {
     e.Cancel = true;
@@ -46,13 +45,13 @@ try
     {
         try
         {
-            // captured_at is DATETIME2(0), so drop the fraction of a second here
+            // captured_at is DATETIME2(0)
             var now = DateTime.UtcNow;
             var ticksOverSecond = now.Ticks % TimeSpan.TicksPerSecond;
             var capturedAt = now.AddTicks(-ticksOverSecond);
 
             var rows = await FetchAsync(capturedAt);
-            // an empty poll would make every bus look as if it had vanished
+            // saving empty polls would make an outage look like vanished buses
             if (rows.Rows.Count == 0)
                 throw new InvalidOperationException("TfL returned no predictions.");
 
@@ -66,7 +65,7 @@ try
     }
     while (await timer.WaitForNextTickAsync(stop.Token));
 }
-// Stopping in the middle of a save can throw SqlException as well as OperationCanceledException
+// a cancelled save can throw SqlException too
 catch (Exception) when (stop.IsCancellationRequested)
 {
     Console.WriteLine("Stopped.");
@@ -86,7 +85,7 @@ async Task<DataTable> FetchAsync(DateTime capturedAt)
     return rows;
 }
 
-// Same transaction for both tables, so if a poll row is missing its predictions are missing too.
+// poll and prediction must be saved together
 async Task SaveAsync(DateTime capturedAt, DataTable rows)
 {
     await using var connection = new SqlConnection(connectionString);

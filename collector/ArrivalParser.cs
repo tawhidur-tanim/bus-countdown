@@ -3,7 +3,6 @@ using System.Text.Json;
 
 public static class ArrivalParser
 {
-    // Turns TfL's list of arrivals into rows for dbo.prediction.
     public static DataTable Parse(JsonElement arrivals, DateTime capturedAt)
     {
         var table = new DataTable();
@@ -16,7 +15,7 @@ public static class ArrivalParser
 
         foreach (var p in arrivals.EnumerateArray())
         {
-            // we can't follow a bus with no id, so leave that record out
+            // no id means we can't follow the bus
             if (!p.TryGetProperty("vehicleId", out var vehicle) || string.IsNullOrEmpty(vehicle.GetString()))
                 continue;
 
