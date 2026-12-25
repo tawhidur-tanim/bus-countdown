@@ -1,8 +1,8 @@
 # London bus prediction accuracy
 
-How far out are the countdowns at London bus stops, and how often does a bus vanish from the board before it arrives? Transport for London (TfL) publishes live predictions but not actual arrivals, so this project collects the predictions every minute and works out the rest in SQL Server.
+How far out are the countdowns at London bus stops, and how often does a bus vanish from the board before it arrives? Transport for London (TfL) publishes live predictions but not actual arrivals, so this project collects the predictions every minute and works out the rest in SQL Server. Built with C#, SQL Server and Docker.
 
-**Status:** tested against the live TfL feed for a few minutes and against 22.7 million simulated predictions. It hasn't run long enough to give real findings.
+**Status:** the collector and SQL work on the live TfL feed, tested for a few minutes, and the SQL on 22.7 million simulated predictions. I need a longer run before I can say how accurate the countdowns are.
 
 ## How it works
 
@@ -11,6 +11,8 @@ A small C# program polls ten bus routes once a minute, about 3,400 predictions e
 ![Collector log](docs/collector-running.png)
 
 ![Saved predictions for route 25](docs/saved-predictions.png)
+
+`seconds_to_stop` counts from the timestamp on TfL's own response, so it can differ from `expected_arrival` minus `captured_at`.
 
 `sql/02_visits.sql` groups them into visits (one bus, one stop, one trip) with `LAG` and a running total. It is incremental: each run reads only new predictions and the visits still open. `sql/03_accuracy.sql` reports the error by countdown length and the share of buses that vanished.
 
@@ -34,6 +36,8 @@ The scripts in `performance/` load the simulated predictions into six designs an
 | Same, plus covering index | 711 MB | 0.1 ms | 13 ms |
 
 The project uses the partitioned columnstore. The covering index is faster for a single bus, but it makes the table four times bigger to save about 2 ms. The live table uses weekly partitions.
+
+The table above was loaded in bulk. The collector adds about 3,400 rows at a time, and SQL Server keeps small batches like that uncompressed until there are about a million, so I would expect the newest few hours of live data to be bigger and slower to read. I haven't timed that.
 
 Two other results:
 
