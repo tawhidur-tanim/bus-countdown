@@ -1,5 +1,5 @@
--- Processes the simulated data in uneven slices with a 20-minute outage, then
--- compares it with a single full run and with the known arrivals.
+-- Run after simulate.sql. Cuts a 20-minute outage out of the data and loads it in
+-- uneven slices. The result should match one full run and the known arrivals.
 USE $(db);
 GO
 IF DB_NAME() = 'BusTimes' THROW 50000, 'Use a test database, not BusTimes.', 1;
@@ -16,7 +16,7 @@ EXEC dbo.update_visits '20270105 11:59';
 EXEC dbo.update_visits '20270105 12:21';
 EXEC dbo.update_visits '20270106 18:00';
 EXEC dbo.update_visits;
-EXEC dbo.update_visits;   -- nothing new, so nothing should change
+EXEC dbo.update_visits;   -- no new data this time
 DROP TABLE IF EXISTS #sliced;
 SELECT * INTO #sliced FROM dbo.visit;
 
@@ -29,7 +29,7 @@ SELECT (SELECT COUNT(*) FROM #sliced)   AS sliced_visits,
        (SELECT COUNT(*) FROM (SELECT * FROM #sliced EXCEPT SELECT * FROM dbo.visit) x)
      + (SELECT COUNT(*) FROM (SELECT * FROM dbo.visit EXCEPT SELECT * FROM #sliced) x) AS differences;
 
--- Match each visit to the simulated arrival nearest its last prediction.
+-- A bus stops here on several trips, so compare with the arrival closest to the last prediction.
 SELECT v.outcome, t.vanishes AS really_vanished, COUNT(*) AS visits,
        MAX(ABS(DATEDIFF(SECOND, v.last_expected, t.arrived_at))) AS max_error_sec
 FROM dbo.visit v

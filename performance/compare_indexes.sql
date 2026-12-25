@@ -1,11 +1,11 @@
--- Times the same queries on each design from load_designs.sql.
+-- Run load_designs.sql first.
 USE $(db);
 GO
 DROP TABLE IF EXISTS dbo.timing;
 CREATE TABLE dbo.timing (query VARCHAR(30), design VARCHAR(30), elapsed_ms DECIMAL(10, 1), cpu_ms DECIMAL(10, 1),
                          reads BIGINT, segments_read BIGINT, segments_skipped BIGINT, answer VARCHAR(60));
 GO
--- Runs a query six times and records the fastest run.
+-- Keeps the fastest of six runs. The NEWID comment is there to find the query again in the stats view.
 CREATE OR ALTER PROCEDURE dbo.time_query @query VARCHAR(30), @design VARCHAR(30), @sql NVARCHAR(MAX)
 AS
 SET NOCOUNT ON;
@@ -57,7 +57,7 @@ WHERE OBJECT_NAME(object_id) LIKE 'p[_]%'
 GROUP BY object_id
 ORDER BY design;
 GO
--- Removing the oldest day: delete the rows, or truncate the partition.
+-- Remove the oldest day both ways. Partition 2 is 4 January.
 DECLARE @t DATETIME2 = SYSDATETIME();
 DELETE FROM dbo.p_columnstore WHERE captured_at < '20270105';
 DECLARE @delete_ms INT = DATEDIFF(MILLISECOND, @t, SYSDATETIME());

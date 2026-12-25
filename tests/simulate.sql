@@ -1,4 +1,4 @@
--- Four days of simulated predictions with known arrivals. Run against a test database.
+-- Four days of made-up predictions where the real arrival is known.
 -- 10 routes, 40 buses each, a 30-stop trip every 90 minutes. 1 trip in 10 vanishes part way.
 USE $(db);
 GO
@@ -35,8 +35,8 @@ INTO dbo.true_visit
 FROM trip2
 CROSS JOIN GENERATE_SERIES(1, 30) s;
 
--- Predictions are too hopeful far out and right close in. A vanishing bus is
--- dropped from the feed six minutes before it was due.
+-- Late buses look too early when far away and get more accurate as they get close.
+-- Vanishing buses drop out six minutes before they were due.
 INSERT INTO dbo.prediction WITH (TABLOCK) (captured_at, line_id, vehicle_id, stop_id, expected_arrival, seconds_to_stop)
 SELECT DATEADD(MINUTE, m.value, @start), v.line_id, v.vehicle_id, v.stop_id,
        DATEADD(SECOND, m.value * 60 + p.seconds, @start), p.seconds
