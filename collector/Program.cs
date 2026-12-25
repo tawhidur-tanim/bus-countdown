@@ -101,7 +101,7 @@ async Task SaveAsync(DateTime capturedAt, DataTable rows)
         await bulk.WriteToServerAsync(rows, stop.Token);
     }
 
-    await using var poll = new SqlCommand("INSERT INTO dbo.poll (captured_at, row_count) VALUES (@at, @rows)", connection, transaction);
+    await using var poll = new SqlCommand("insert into dbo.poll (captured_at, row_count) values (@at, @rows)", connection, transaction);
     poll.Parameters.Add("@at", SqlDbType.DateTime2).Value = capturedAt;
     poll.Parameters.Add("@rows", SqlDbType.Int).Value = rows.Rows.Count;
     await poll.ExecuteNonQueryAsync(stop.Token);

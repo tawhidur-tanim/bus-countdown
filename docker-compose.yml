@@ -16,7 +16,7 @@ services:
       - ./performance:/performance:ro
       - busdata:/var/opt/mssql
     healthcheck:
-      test: /opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -Q "SELECT 1"
+      test: /opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -Q "select 1"
       interval: 5s
       retries: 30
   collector:
