@@ -11,7 +11,7 @@ begin
     declare @weeks nvarchar(max);
     select @weeks = string_agg(convert(nvarchar(max), quotename(convert(char(8), dateadd(week, value, '20261221'), 112), '''')), ', ')
                     within group (order by value)
-    from generate_series(0, 103);
+    from (select top (104) row_number() over (order by object_id) - 1 as value from sys.all_objects) w;
     exec ('create partition function pf_week (datetime2(0)) as range right for values (' + @weeks + ')');
     create partition scheme ps_week as partition pf_week all to ([PRIMARY]);
 end;
@@ -54,13 +54,4 @@ begin
     create table dbo.load_state (done_to datetime2(0) not null);
     insert into dbo.load_state values ('20000101');
 end;
-go
--- sqlcmd reads the password from the container's environment.
--- SqlBulkCopy needs select as well, to look up the column types.
-if suser_id('bus_collector') is null
-    create login bus_collector with password = '$(COLLECTOR_PASSWORD)';
-if user_id('bus_collector') is null
-    create user bus_collector for login bus_collector;
-grant insert on dbo.poll to bus_collector;
-grant select, insert on dbo.prediction to bus_collector;
 go

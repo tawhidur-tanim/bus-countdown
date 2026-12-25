@@ -16,10 +16,16 @@ join dbo.prediction p on p.vehicle_id = v.vehicle_id and p.stop_id = v.stop_id a
                      and p.captured_at >= v.first_seen and p.captured_at < v.last_seen
 where v.outcome = 'arrived';
 go
+with ranked as (
+    select countdown, error_min,
+           row_number() over (partition by countdown order by error_min) as position,
+           count(*)     over (partition by countdown) as predictions
+    from dbo.prediction_error
+)
 select countdown, count(*) as predictions,
-       cast(approx_percentile_cont(0.5) within group (order by error_min) as decimal(5, 1)) as median_error_min,
-       cast(approx_percentile_cont(0.9) within group (order by error_min) as decimal(5, 1)) as p90_error_min
-from dbo.prediction_error
+       cast(min(case when position >= 0.5 * predictions then error_min end) as decimal(5, 1)) as median_error_min,
+       cast(min(case when position >= 0.9 * predictions then error_min end) as decimal(5, 1)) as p90_error_min
+from ranked
 group by countdown
 order by countdown;
 
