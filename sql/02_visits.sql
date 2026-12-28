@@ -29,13 +29,14 @@ steps as (
     from source
 ),
 edges as (
-    -- new visit if the bus was off the board for 15 minutes or its prediction jumped by 30
+    -- new visit if the bus was off the board for 15 minutes or its prediction jumped by 15.
+    -- TfL only looks 30 minutes ahead, so a bigger jump would never show up
     select *,
            case when datediff(second, previous_capture, captured_at) <= 900
-                 and abs(datediff(second, previous_expected, expected_arrival)) <= 1800
+                 and abs(datediff(second, previous_expected, expected_arrival)) <= 900
                 then 0 else 1 end as is_first,
            case when datediff(second, captured_at, next_capture) <= 900
-                 and abs(datediff(second, expected_arrival, next_expected)) <= 1800
+                 and abs(datediff(second, expected_arrival, next_expected)) <= 900
                 then 0 else 1 end as is_last
     from steps
 ),
