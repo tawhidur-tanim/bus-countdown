@@ -15,7 +15,7 @@ $env:TFL_APP_KEY = '<your key>'
 dotnet run --project collector
 ```
 
-The collector uses `localhost` and your Windows login, and Ctrl+C stops it. To change the server or the routes, set `BUS_DB` (a connection string) or `BUS_LINES`. Ten routes is a few million rows a day.
+The collector uses `localhost` and your Windows login, and Ctrl+C stops it. To change the server or the routes, set `BUS_DB` (a connection string) or `BUS_LINES`. Only use a server you trust, because the scripts don't check its certificate. Ten routes is a few million rows a day.
 
 Leave it for a few hours, then get the results:
 
@@ -45,4 +45,4 @@ powershell -ExecutionPolicy Bypass -File run-tests.ps1
 
 A few hand-made buses check each rule. On simulated buses with a 20-minute outage, every arrived or vanished visit was right, and loading in slices matched one full run.
 
-Powered by TfL Open Data.
+Powered by TfL Open Data. Contains OS data © Crown copyright and database rights 2016 and Geomni UK Map data © and database rights 2019.
