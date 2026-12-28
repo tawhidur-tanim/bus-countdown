@@ -2,8 +2,7 @@
 -- 10 routes, 40 buses each, a 30-stop trip every 90 minutes. 1 trip in 10 vanishes part way.
 use $(db);
 go
-if db_name() = 'BusTimes' throw 50000, 'Use a test database, not BusTimes.', 1;
-go
+if db_name() <> 'BusTest' throw 50000, 'Use BusTest, not a real database.', 1;
 truncate table dbo.prediction;
 truncate table dbo.poll;
 truncate table dbo.visit;

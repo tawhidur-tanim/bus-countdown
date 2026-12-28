@@ -1,6 +1,7 @@
 -- Run load_designs.sql first.
 use $(db);
 go
+if db_name() <> 'BusTest' throw 50000, 'Use BusTest, not a real database.', 1;
 drop table if exists dbo.timing;
 create table dbo.timing (query varchar(30), design varchar(30), elapsed_ms decimal(10, 1), cpu_ms decimal(10, 1),
                          reads bigint, segments_read bigint, segments_skipped bigint, answer varchar(60));

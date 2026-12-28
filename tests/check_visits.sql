@@ -2,7 +2,7 @@
 -- uneven slices. The result should match one full run and the known arrivals.
 use $(db);
 go
-if db_name() = 'BusTimes' throw 50000, 'Use a test database, not BusTimes.', 1;
+if db_name() <> 'BusTest' throw 50000, 'Use BusTest, not a real database.', 1;
 set nocount on;
 
 delete from dbo.prediction where captured_at >= '20270105 12:00' and captured_at < '20270105 12:20';

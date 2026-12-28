@@ -1,7 +1,7 @@
 -- Copies the simulated predictions into six table designs. Takes about 10 minutes.
 use $(db);
 go
-if db_name() = 'BusTimes' throw 50000, 'Use a test database, not BusTimes.', 1;
+if db_name() <> 'BusTest' throw 50000, 'Use BusTest, not a real database.', 1;
 drop table if exists dbo.p_heap, dbo.p_row, dbo.p_row_covering, dbo.p_columnstore, dbo.p_partitioned, dbo.p_both;
 if exists (select 1 from sys.partition_schemes where name = 'ps_day') drop partition scheme ps_day;
 if exists (select 1 from sys.partition_functions where name = 'pf_day') drop partition function pf_day;
