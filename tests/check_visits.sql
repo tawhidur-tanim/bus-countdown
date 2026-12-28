@@ -48,10 +48,17 @@ select * from #outcome order by outcome, really_vanished;
 if @differences > 0
     throw 50001, 'The sliced run does not match the full run.', 1;
 if exists (select 1 from #outcome
-           where (outcome = 'arrived' and really_vanished = 1) or (outcome = 'vanished' and really_vanished = 0))
+           where (outcome = 'arrived' and really_vanished = 1) or (outcome = 'vanished' and really_vanished = 0)
+              or (outcome = 'arrived' and max_error_sec > 60))
     throw 50002, 'Some visits have the wrong outcome.', 1;
 if not exists (select 1 from #outcome where outcome = 'arrived')
    or not exists (select 1 from #outcome where outcome = 'vanished')
     throw 50003, 'No arrived or no vanished visits to check.', 1;
+if exists (select 1 from dbo.true_visit t
+           where t.arrive_sec < 4 * 86400
+             and not exists (select 1 from dbo.visit v
+                             where v.vehicle_id = t.vehicle_id and v.stop_id = t.stop_id
+                               and abs(datediff(second, v.last_expected, dateadd(second, t.arrive_sec, '20270104'))) < 1800))
+    throw 50004, 'Some visits are missing.', 1;
 print 'All checks passed.';
 go
