@@ -57,10 +57,10 @@ from visits
 where is_last = 1
 option (recompile);   -- load sizes vary a lot, and a plan made for a small one is very slow on a big one
 
--- No poll for over 5 minutes means the collector was down, so we don't know if the bus came.
+-- The collector polls every minute. If the next poll was missed, we don't know if the bus came.
 select v.vehicle_id, v.stop_id, v.line_id, v.first_seen, v.last_seen, v.last_expected, v.last_seconds,
        case when v.is_closed = 0 then 'open'
-            when datediff(second, v.last_seen, n.next_poll) > 300 then 'interrupted'
+            when datediff(second, v.last_seen, n.next_poll) > 90 then 'interrupted'
             when v.last_seconds <= 120 then 'arrived'
             else 'vanished' end as outcome
 into #result
