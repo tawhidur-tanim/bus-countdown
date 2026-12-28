@@ -43,6 +43,6 @@ The predictions table is a columnstore with weekly partitions. I timed six desig
 powershell -ExecutionPolicy Bypass -File run-tests.ps1
 ```
 
-On simulated buses with a 20-minute outage, every arrived or vanished visit was right, and loading in slices matched one full run.
+A few hand-made buses check each rule. On simulated buses with a 20-minute outage, every arrived or vanished visit was right, and loading in slices matched one full run.
 
 Powered by TfL Open Data.
