@@ -3,7 +3,8 @@ go
 exec dbo.update_visits;
 go
 -- Positive error = the bus came later than predicted.
--- The last prediction is used as the arrival time, so it is left out here.
+-- The last prediction is used as the arrival time, and the one before may be the same reply,
+-- so both are left out here.
 create or alter view dbo.prediction_error as
 select p.line_id, p.captured_at,
        case when p.seconds_to_stop <  300 then '1. under 5 min'
@@ -13,9 +14,10 @@ select p.line_id, p.captured_at,
        datediff(second, p.expected_arrival, v.last_expected) / 60.0 as error_min
 from dbo.visit v
 join dbo.prediction p on p.vehicle_id = v.vehicle_id and p.stop_id = v.stop_id and p.line_id = v.line_id
-                     and p.captured_at >= v.first_seen and p.captured_at < v.last_seen
+                     and p.captured_at >= v.first_seen and p.captured_at < dateadd(second, -90, v.last_seen)
 where v.outcome = 'arrived';
 go
+-- 90% of buses came no later than p90_error_min after the predicted time.
 with ranked as (
     select countdown, error_min,
            row_number() over (partition by countdown order by error_min) as position,
