@@ -17,7 +17,7 @@ public class ArrivalParserTests
     {
         var table = Parse("""
             [{ "lineId": "25", "vehicleId": "SK20AXV", "naptanId": "490006059W",
-               "expectedArrival": "2027-01-04T09:05:00Z", "timeToStation": 300 }]
+               "expectedArrival": "2027-01-04T09:05:00Z" }]
             """);
 
         var row = Assert.Single(table.Rows.Cast<DataRow>());
@@ -34,7 +34,7 @@ public class ArrivalParserTests
     {
         var table = Parse("""
             [{ "lineId": "25", "vehicleId": "SK20AXV", "naptanId": "490006059W",
-               "expectedArrival": "2027-07-04T10:05:00+01:00", "timeToStation": 300 }]
+               "expectedArrival": "2027-07-04T10:05:00+01:00" }]
             """);
 
         Assert.Equal(new DateTime(2027, 7, 4, 9, 5, 0), table.Rows[0]["expected_arrival"]);
@@ -49,7 +49,7 @@ public class ArrivalParserTests
     {
         var good = """
             { "lineId": "25", "vehicleId": "SK20AXV", "naptanId": "490006059W",
-              "expectedArrival": "2027-01-04T09:05:00Z", "timeToStation": 300 }
+              "expectedArrival": "2027-01-04T09:05:00Z" }
             """;
         var missing = good.Replace(field, "other");
         var empty = good.Replace("SK20AXV", "");
@@ -64,9 +64,9 @@ public class ArrivalParserTests
     {
         var table = Parse("""
             [{ "lineId": "25", "vehicleId": "SK20AXV", "naptanId": "490006059W",
-               "expectedArrival": "2027-01-04T09:25:00Z", "timeToStation": 1500 },
+               "expectedArrival": "2027-01-04T09:25:00Z" },
              { "lineId": "25", "vehicleId": "SK20AXV", "naptanId": "490006059W",
-               "expectedArrival": "2027-01-04T09:05:00Z", "timeToStation": 300 }]
+               "expectedArrival": "2027-01-04T09:05:00Z" }]
             """);
 
         var row = Assert.Single(table.Rows.Cast<DataRow>());

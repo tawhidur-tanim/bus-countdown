@@ -21,15 +21,17 @@ public static class ArrivalParser
 
         foreach (var p in predictions)
         {
+            // TfL can send the same reply for a minute, so its own countdown may be out of date
             var expected = p.ExpectedArrival!.Value.ToUniversalTime();
-            table.Rows.Add(capturedAt, p.LineId, p.VehicleId, p.NaptanId, expected, p.TimeToStation);
+            var secondsToStop = (int)(expected - capturedAt).TotalSeconds;
+            table.Rows.Add(capturedAt, p.LineId, p.VehicleId, p.NaptanId, expected, secondsToStop);
         }
         return table;
     }
 
-    record Prediction(string? LineId, string? VehicleId, string? NaptanId, DateTime? ExpectedArrival, int? TimeToStation)
+    record Prediction(string? LineId, string? VehicleId, string? NaptanId, DateTime? ExpectedArrival)
     {
         public bool IsComplete => !string.IsNullOrEmpty(LineId) && !string.IsNullOrEmpty(VehicleId)
-            && !string.IsNullOrEmpty(NaptanId) && ExpectedArrival != null && TimeToStation != null;
+            && !string.IsNullOrEmpty(NaptanId) && ExpectedArrival != null;
     }
 }

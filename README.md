@@ -27,6 +27,8 @@ sqlcmd -S localhost -E -C -I -b -W -v db=BusTimes -i sql/03_accuracy.sql
 
 `sql/02_visits.sql` groups the predictions into visits (one bus, one stop, one trip), reading only what is new since the last run. If a bus was two minutes away or less when last seen, I count it as arrived at the predicted time. Any that dropped off earlier are counted as vanished, though they may still have come. Visits cut off by a gap in collection are left out.
 
+TfL can send the same reply for up to a minute, so the time left is worked out from the predicted arrival, not TfL's own countdown.
+
 Short countdowns look better than they are, because the arrival time is TfL's own last prediction.
 
 ## Table design
