@@ -40,19 +40,36 @@ public class ArrivalParserTests
         Assert.Equal(new DateTime(2027, 7, 4, 9, 5, 0), table.Rows[0]["expected_arrival"]);
     }
 
+    [Theory]
+    [InlineData("lineId")]
+    [InlineData("vehicleId")]
+    [InlineData("naptanId")]
+    [InlineData("expectedArrival")]
+    public void Skips_a_record_with_a_missing_field(string field)
+    {
+        var good = """
+            { "lineId": "25", "vehicleId": "SK20AXV", "naptanId": "490006059W",
+              "expectedArrival": "2027-01-04T09:05:00Z", "timeToStation": 300 }
+            """;
+        var missing = good.Replace(field, "other");
+        var empty = good.Replace("SK20AXV", "");
+
+        var table = Parse($"[{missing}, {empty}, {good}]");
+
+        Assert.Single(table.Rows.Cast<DataRow>());
+    }
+
     [Fact]
-    public void Skips_records_with_no_vehicle()
+    public void Keeps_the_soonest_when_a_bus_is_listed_twice()
     {
         var table = Parse("""
-            [{ "lineId": "25", "naptanId": "490006059W",
-               "expectedArrival": "2027-01-04T09:05:00Z", "timeToStation": 300 },
-             { "lineId": "25", "vehicleId": "", "naptanId": "490006059W",
-               "expectedArrival": "2027-01-04T09:05:00Z", "timeToStation": 300 },
+            [{ "lineId": "25", "vehicleId": "SK20AXV", "naptanId": "490006059W",
+               "expectedArrival": "2027-01-04T09:25:00Z", "timeToStation": 1500 },
              { "lineId": "25", "vehicleId": "SK20AXV", "naptanId": "490006059W",
                "expectedArrival": "2027-01-04T09:05:00Z", "timeToStation": 300 }]
             """);
 
         var row = Assert.Single(table.Rows.Cast<DataRow>());
-        Assert.Equal("SK20AXV", row["vehicle_id"]);
+        Assert.Equal(300, row["seconds_to_stop"]);
     }
 }

@@ -69,7 +69,7 @@ async Task<DataTable> FetchAsync(DateTime capturedAt)
     var rows = ArrivalParser.Parse(json.RootElement, capturedAt);
     var skipped = json.RootElement.GetArrayLength() - rows.Rows.Count;
     if (skipped > 0)
-        Console.Error.WriteLine($"{capturedAt:u} skipped {skipped} predictions with no vehicle id");
+        Console.Error.WriteLine($"{capturedAt:u} skipped {skipped} incomplete or repeated predictions");
     return rows;
 }
 
