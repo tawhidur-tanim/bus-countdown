@@ -8,7 +8,8 @@ set nocount, xact_abort on;
 begin transaction;
 
 declare @from datetime2(0) = (select done_to from dbo.load_state with (updlock, holdlock));
-set @to = coalesce(@to, (select max(captured_at) from dbo.poll));
+declare @newest datetime2(0) = (select max(captured_at) from dbo.poll);
+if @to is null or @newest is null or @to > @newest set @to = @newest;
 
 with source as (
     select vehicle_id, stop_id, line_id, captured_at, expected_arrival, seconds_to_stop,
