@@ -9,10 +9,8 @@ string Setting(string name, string fallback)
 }
 
 var connectionString = Setting("BUS_DB", "Server=localhost;Database=BusTimes;Integrated Security=True;TrustServerCertificate=True");
-var apiBase = Setting("TFL_API", "https://api.tfl.gov.uk");
 var appKey = Setting("TFL_APP_KEY", "none");
 var lines = Setting("BUS_LINES", "25,38,73,149,279,18,29,109,176,243");
-var pollSeconds = int.Parse(Setting("POLL_SECONDS", "60"));
 
 using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
 if (appKey != "none")
@@ -26,7 +24,8 @@ Console.CancelKeyPress += (sender, e) =>
     stop.Cancel();
 };
 
-using var timer = new PeriodicTimer(TimeSpan.FromSeconds(pollSeconds));
+// sql/02_visits.sql expects a poll every minute
+using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
 try
 {
     do
@@ -61,7 +60,7 @@ catch (Exception) when (stop.IsCancellationRequested)
 
 async Task<DataTable> FetchAsync(DateTime capturedAt)
 {
-    using var response = await http.GetAsync($"{apiBase}/Line/{lines}/Arrivals", stop.Token);
+    using var response = await http.GetAsync($"https://api.tfl.gov.uk/Line/{lines}/Arrivals", stop.Token);
     response.EnsureSuccessStatusCode();
     await using var body = await response.Content.ReadAsStreamAsync(stop.Token);
     using var json = await JsonDocument.ParseAsync(body, cancellationToken: stop.Token);
