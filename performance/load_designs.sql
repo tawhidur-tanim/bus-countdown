@@ -35,4 +35,9 @@ create table dbo.p_both (captured_at datetime2(0) not null, line_id varchar(10) 
 insert into dbo.p_both with (tablock) select * from dbo.p_heap order by captured_at option (maxdop 1);
 create index ix_bus_stop on dbo.p_both (vehicle_id, stop_id, captured_at)
     include (line_id, expected_arrival, seconds_to_stop) with (data_compression = page) on ps_day (captured_at);
+
+-- A load can leave its last rows uncompressed, which changes the timings from one run to the next.
+alter index cci on dbo.p_columnstore reorganize with (compress_all_row_groups = on);
+alter index cci on dbo.p_partitioned reorganize with (compress_all_row_groups = on);
+alter index cci on dbo.p_both        reorganize with (compress_all_row_groups = on);
 go

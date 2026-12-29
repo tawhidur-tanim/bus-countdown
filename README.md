@@ -33,7 +33,7 @@ Short countdowns look better than they are, because the arrival time is TfL's ow
 
 ## Table design
 
-The predictions table is a columnstore with weekly partitions. I timed six designs on the simulated data, and partitioned by day it took 162 MB against 1,070 MB for a plain heap. The timings are in [performance](performance/README.md).
+The predictions table is a columnstore with weekly partitions. I timed six designs on the simulated data, and partitioned by day it took about 150 MB against 1,070 MB for a plain heap. The timings are in [performance](performance/README.md).
 
 ## Tests
 

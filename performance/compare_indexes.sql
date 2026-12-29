@@ -3,27 +3,26 @@ use $(db);
 go
 if db_name() <> 'BusTest' throw 50000, 'Use BusTest, not a real database.', 1;
 drop table if exists dbo.timing;
-create table dbo.timing (query varchar(30), design varchar(30), elapsed_ms decimal(10, 1), cpu_ms decimal(10, 1),
-                         reads bigint, segments_read bigint, segments_skipped bigint, answer varchar(60));
+create table dbo.timing (query varchar(30), design varchar(30), elapsed_ms decimal(10, 1), reads bigint,
+                         segments_read bigint, segments_skipped bigint, answer varchar(60));
 go
--- Keeps the fastest of six runs. The newid comment is there to find the query again in the stats view.
+-- Runs each query seven times. The newid comment is there to find the query again in the stats view.
 create or alter procedure dbo.time_query @query varchar(30), @design varchar(30), @sql nvarchar(max)
 as
 set nocount on;
-declare @i int = 0, @answer varchar(60);
-set @sql = concat('/* ', @query, ' ', @design, ' ', newid(), ' */ ', replace(@sql, '{t}', concat('dbo.', @design)));
-while @i < 6
+declare @i int = 0, @answer varchar(60), @id varchar(36) = newid();
+set @sql = concat('/* ', @id, ' */ ', replace(@sql, '{t}', concat('dbo.', @design)));
+while @i < 7
 begin
     exec sp_executesql @sql, N'@answer varchar(60) output', @answer output;
+    insert into dbo.timing
+    select @query, @design, s.last_elapsed_time / 1000.0, s.last_logical_reads,
+           s.last_columnstore_segment_reads, s.last_columnstore_segment_skips, @answer
+    from sys.dm_exec_query_stats s
+    cross apply sys.dm_exec_sql_text(s.sql_handle) t
+    where t.text like '%' + @id + '%' and t.text not like '%dm_exec_query_stats%';
     set @i += 1;
 end;
-insert into dbo.timing
-select @query, @design, s.min_elapsed_time / 1000.0, s.min_worker_time / 1000.0, s.last_logical_reads,
-       s.last_columnstore_segment_reads, s.last_columnstore_segment_skips, @answer
-from sys.dm_exec_query_stats s
-cross apply sys.dm_exec_sql_text(s.sql_handle) t
-where t.text like '%' + substring(@sql, charindex(@design, @sql) + len(@design) + 1, 36) + '%'
-  and t.text not like '%dm_exec_query_stats%';
 go
 declare @design varchar(30);
 declare designs cursor local fast_forward for
@@ -50,7 +49,15 @@ begin
     fetch next from designs into @design;
 end;
 go
-select query, design, elapsed_ms, cpu_ms, reads, segments_read, segments_skipped, answer from dbo.timing order by query, design;
+-- The middle run of the seven, with the fastest and slowest.
+with ranked as (
+    select *, row_number() over (partition by query, design order by elapsed_ms) as position,
+           min(elapsed_ms) over (partition by query, design) as fastest,
+           max(elapsed_ms) over (partition by query, design) as slowest
+    from dbo.timing
+)
+select query, design, elapsed_ms, fastest, slowest, reads, segments_read, segments_skipped, answer
+from ranked where position = 4 order by query, design;
 
 select object_name(object_id) as design, cast(sum(used_page_count) / 128.0 as int) as size_mb
 from sys.dm_db_partition_stats
